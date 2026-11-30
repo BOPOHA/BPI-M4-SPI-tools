@@ -29,7 +29,8 @@ jobs:
             GOOS=linux GOARCH="$arch" go build -buildvcs=false -trimpath \
               -ldflags="-s -w -X main.version=$RELEASE_VERSION" \
               -o "dist/$bundle/bpi-m4-spi" ./cmd/bpi-m4-spi
-            cp README.md LICENSE.md licenses/GPL-2.0.txt "dist/$bundle/"
+            cp README.md LICENSE.md "dist/$bundle/"
+            cp -R docs licenses "dist/$bundle/"
             cp "$(go env GOROOT)/LICENSE" "dist/$bundle/Go-LICENSE"
             cp "$(go env GOROOT)/PATENTS" "dist/$bundle/Go-PATENTS"
             tar -czf "dist/$bundle.tar.gz" -C dist "$bundle"

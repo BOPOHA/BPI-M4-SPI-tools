@@ -34,7 +34,7 @@ const usage = `Usage: bpi-m4-spi [OPTIONS] COMMAND
 Options (before COMMAND):
   --root DIR              extracted RPM root (auto-detected beside executable)
   --firmware DIR          firmware directory (default ROOT/usr/lib/bpi-m4/spi)
-  --original FILE         original full-chip image or raw boot region
+  --original FILE         trusted full-chip image, boot region, or vendor loader
   --original-sha256 HASH  trusted SHA256 of --original
   --version
 No command reboots. Installation only puts files on disk.

@@ -7,7 +7,7 @@ Name: bpi-m4-spi-tools
 Version: 2.0
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 1.git%{source_revision}%{?dist}
+Release: 2.git%{source_revision}%{?dist}
 Summary: BPI-M4 SPI updates and original-loader restoration
 License: GPL-2.0-or-later AND BSD-3-Clause
 URL: https://github.com/BOPOHA/BPI-M4-SPI-tools
@@ -24,11 +24,11 @@ BuildRequires: bash
 Requires: bpi-m4-spi
 
 %description
-One statically built Go command for image preparation, explicit Linux MTD
-updates, original-loader restoration and UART recovery. Requires firmware from the
-separate bpi-m4-spi package. Both gzip RPMs can also be unpacked together on
-older aarch64 Ubuntu/Armbian without installing Fedora shared libraries.
-Only explicit user apply commands program NOR. Installation never does.
+One static Go command for image preparation, Linux MTD updates,
+original-loader restoration, and UART recovery. Firmware comes from the
+separate bpi-m4-spi package. Extract both gzip RPMs into one root on
+aarch64 Ubuntu or Armbian. The executable does not use Fedora shared libraries.
+The user must request NOR programming. RPM installation does not program NOR.
 
 %prep
 %setup -q -n bpi-m4-spi-tools
@@ -72,15 +72,6 @@ printf 'PASS: single static Go binary; vet; image, stage, MTD fault and rollback
 %dir %{_localstatedir}/lib/bpi-m4-spi
 
 %changelog
-* Mon Nov 30 2026 user <user@localhost> - 2.0-1
-- Replace Bash and the image helper with one static Go command using Linux MTD.
-- Add hash-verified original references, original-loader restoration and fault tests.
-
-* Mon Nov 30 2026 user <user@localhost> - 1.0-5
-- Remove development repository references from installed documentation.
-
-* Mon Nov 30 2026 user <user@localhost> - 1.0-4
-- Move portable tools into the independent BPI-M4-SPI-tools Git repository.
-
-* Mon Nov 30 2026 user <user@localhost> - 1.0-1
-- Build static standard-library-only Go tools independently of SPI firmware.
+* Mon Nov 30 2026 user <user@localhost> - 2.0-2
+- Keep command, download, build, and support information in this package.
+- Include current guides and licenses in release archives.

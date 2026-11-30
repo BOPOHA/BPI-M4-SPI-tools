@@ -19,7 +19,7 @@ configure:
 	  --name "$(PACKAGE)" --webhook-rebuild off "$(PROJECT)"
 build:
 	"$(COPR_CLI)" build-package --nowait -r fedora-45-aarch64 --name "$(PACKAGE)" "$(PROJECT)"
-# Userspace-only local build, following hamsterd's portable Go pattern.
+# Build the static Go executable for the development host.
 tools:
 	mkdir -p bin
 	$(GO) build -buildvcs=false -trimpath -ldflags='-s -w' -o bin/bpi-m4-spi ./cmd/bpi-m4-spi

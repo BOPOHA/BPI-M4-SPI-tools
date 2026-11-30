@@ -1,4 +1,6 @@
-Source code and the Bash command are licensed under GPL-2.0-or-later; see
-[licenses/GPL-2.0.txt](licenses/GPL-2.0.txt). The statically linked Go standard
-library uses BSD-3-Clause; its LICENSE and PATENTS notices are included in
-the RPM. Native mtd-utils and boot firmware are separately packaged inputs.
+Source code is GPL-2.0-or-later unless a file states otherwise.
+See the [GPL license](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/licenses/GPL-2.0.txt).
+
+The static Go standard library uses BSD-3-Clause.
+Its license and PATENTS notices are included in the RPM and release archives.
+Firmware licenses are maintained in the separate BPI-M4-SPI repository.
