@@ -30,28 +30,28 @@ Require `aarch64`. RPM files use gzip payloads.
 Use `bsdtar`; `unzip` does not extract RPM files.
 The extracted static executable does not use Fedora shared libraries.
 
-Download the tools RPM from COPR build 11411650:
+Download the tools RPM from COPR build 11411851:
 
 ```sh
 spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
 copr_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4'
 copr_arch="$copr_url/fedora-45-aarch64"
-curl -fL "$copr_arch/11411650-bpi-m4-spi-tools/"\
-'bpi-m4-spi-tools-2.0-1.gitab3cb3795b04.fc45.aarch64.rpm' \
+curl -fL "$copr_arch/11411851-bpi-m4-spi-tools/"\
+'bpi-m4-spi-tools-2.0-2.gitb53c82f62a42.fc45.aarch64.rpm' \
   -o "${spi_work:?}/tools.rpm" &&
 printf '%s  %s\n' \
-  4f116ca495fff27d1e389c12f1832ca12c26aed810040217435751ebe132894c \
+  02c661463daebd5b000dd51d5afab5146564699ea99ed9460b5462b9f6182a56 \
   "$spi_work/tools.rpm" | sha256sum --check --strict
 ```
 
-Require `tools.rpm: OK`. Download firmware from COPR build 11408134:
+Require `tools.rpm: OK`. Download firmware from COPR build 11411852:
 
 ```sh
-curl -fL "$copr_arch/11408134-bpi-m4-spi/"\
-'bpi-m4-spi-2027.01~rc3-8.git93a920c2ec8f.fc45.aarch64.rpm' \
+curl -fL "$copr_arch/11411852-bpi-m4-spi/"\
+'bpi-m4-spi-2027.01~rc3-9.gitb825bc84766d.fc45.aarch64.rpm' \
   -o "${spi_work:?}/firmware.rpm" &&
 printf '%s  %s\n' \
-  54a1bf5b047d62beb82a9bcc7b2e6155b331ead82b58ddbd9949c789a656b27d \
+  7f68f2639d3ffb166238bfaabd849dc56b83cfdf6b15006cb56b47b42a68a641 \
   "$spi_work/firmware.rpm" | sha256sum --check --strict
 ```
 
@@ -70,7 +70,7 @@ spi_tool="$spi_root/usr/bin/bpi-m4-spi"
 ```
 
 Require every checksum to report `OK`.
-The pinned tools version is `2.0-1.gitab3cb3795b04.fc45`.
+The pinned tools version is `2.0-2.gitb53c82f62a42.fc45`.
 Extraction keeps executable mode and hard links. Do not use `chmod`.
 The executable finds firmware and manifests in the same root.
 
