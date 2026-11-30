@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="638"
+ viewBox="0 0 1140 638" role="img" aria-labelledby="title description">
+<title id="title">BPI-M4 SPI: download the original vendor loader, restore, flash and rollback</title>
+<desc id="description">Illustrative terminal walkthrough of the Go SPI tool on a
+2 GiB board: inspect, download and SHA256-check the pinned public vendor loader,
+restore it, flash our firmware, and optionally roll back. Not a hardware recording.
+Timing is accelerated. The SVG executes no commands. Reduced-motion preferences
+show a static workflow overview. The adjacent transcript contains all text.</desc>
+<style>
+  svg {background:#101820}
+  text {font-family:'DejaVu Sans Mono',ui-monospace,monospace;font-size:16px;fill:#d5dfe8}
+  .heading {font-size:16px}
+  .phase,.footer {font-size:12px;fill:#99aec0}
+  .command,.success {fill:#83e3b7}
+  .note {fill:#99aec0}
+  .operation {fill:#f3c778}
+  .cursor {fill:#83e3b7;animation:blink 1.2s steps(1,end) infinite}
+  .frame {opacity:0;animation:show 35s steps(1,end) infinite}
+  svg:hover .frame,svg:hover .cursor {animation-play-state:paused}
+  #frame-0 {opacity:1}
+  #frame-0 {animation-delay:0s}
+#frame-1 {animation-delay:7s}
+#frame-2 {animation-delay:14s}
+#frame-3 {animation-delay:21s}
+#frame-4 {animation-delay:28s}
+  #overview {display:none}
+  @keyframes show {0%{opacity:1} 20%,100%{opacity:0}}
+  @keyframes blink {0%,50%{opacity:1} 51%,100%{opacity:0}}
+  @media (prefers-reduced-motion:reduce) {
+    .frame {display:none;animation:none}
+    #overview {display:inline}
+    .cursor {animation:none}
+  }
+</style>
+<rect width="1140" height="638" rx="10" fill="#101820"/>
+<path d="M10 0H1130Q1140 0 1140 10V48H0V10Q0 0 10 0" fill="#1f2830"/>
+<circle cx="23" cy="24" r="5.5" fill="#fa777b"/>
+<circle cx="44" cy="24" r="5.5" fill="#f6ca7b"/>
+<circle cx="65" cy="24" r="5.5" fill="#83dcb3"/>
+<text class="heading" x="87" y="29">BPI-M4-SPI / ORIGINAL + FLASH + ROLLBACK</text>
+<g id="frame-0" class="frame">
+  <text class="phase" x="1116" y="29" text-anchor="end">1/5  Inspect the board</text>
+  <text class="command" x="24" y="80" xml:space="preserve">bpi-m4-spi --version</text>
+<text class="command" x="24" y="103" xml:space="preserve">bpi-m4-spi 2.0-1.gitab3cb3795b04.fc45</text>
+<text class="output" x="24" y="126" xml:space="preserve"></text>
+<text class="command" x="24" y="149" xml:space="preserve">bpi-m4-spi inspect</text>
+<text class="output" x="24" y="172" xml:space="preserve">NOR: /dev/mtd0 (bpi-m4-boot-nor), 16777216 bytes, erase 4096 bytes</text>
+<text class="output" x="24" y="195" xml:space="preserve">Sysfs: /sys/devices/platform/soc@0/9801a800.flash-controller/mtd/mtd0</text>
+<text class="output" x="24" y="218" xml:space="preserve">SHA256 4a1b373eba4051767e9446e6494814bbbd558bcaa5aeb3012f1386fd5fb51dc8</text>
+<text class="output" x="24" y="241" xml:space="preserve"></text>
+<text class="note" x="24" y="264" xml:space="preserve"># Our target is already installed here: flashing it again is a no-op.</text>
+<text class="note" x="24" y="287" xml:space="preserve"># To exercise real writes: restore the vendor loader, then flash ours.</text>
+<text class="note" x="24" y="310" xml:space="preserve"># Use 2 for a confirmed 2 GiB board; 1 has different DDR settings.</text>
+<text class="note" x="24" y="333" xml:space="preserve"># Installing the RPMs only puts files on disk.</text>
+  <rect class="cursor" x="24" y="364" width="9" height="17"/>
+</g>
+<g id="frame-1" class="frame">
+  <text class="phase" x="1116" y="29" text-anchor="end">2/5  Download and verify the original</text>
+  <text class="command" x="24" y="80" xml:space="preserve">spi_test_dir=&quot;$(mktemp -d /var/tmp/spi-test.XXXXXX)&quot;</text>
+<text class="command" x="24" y="103" xml:space="preserve">bsp_revision=&#x27;25f5b88ec4ba34029f964693dc34028b26e6c67c&#x27;</text>
+<text class="command" x="24" y="126" xml:space="preserve">bsp_url=&#x27;https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp&#x27;</text>
+<text class="command" x="24" y="149" xml:space="preserve">vendor_sha256=&#x27;7bb1a0310090aac90dcac9a6e792120639039fbdebd4a4789a9770c63df60915&#x27;</text>
+<text class="command" x="24" y="172" xml:space="preserve">curl -fL \</text>
+<text class="command" x="24" y="195" xml:space="preserve">  &quot;$bsp_url/$bsp_revision/rtk-pack/rtk/bpi-m4/&quot;\</text>
+<text class="command" x="24" y="218" xml:space="preserve">&quot;configs/default/linux/u-boot-bpi-m4.bin&quot; \</text>
+<text class="command" x="24" y="241" xml:space="preserve">  -o &quot;${spi_test_dir:?}/u-boot-bpi-m4.bin&quot; &amp;&amp;</text>
+<text class="command" x="24" y="264" xml:space="preserve">printf &#x27;%s  %s\n&#x27; &quot;$vendor_sha256&quot; &quot;$spi_test_dir/u-boot-bpi-m4.bin&quot; |</text>
+<text class="command" x="24" y="287" xml:space="preserve">  sha256sum --check --strict</text>
+<text class="output" x="24" y="310" xml:space="preserve">/var/tmp/spi-test.EXAMPLE/u-boot-bpi-m4.bin: OK</text>
+<text class="output" x="24" y="333" xml:space="preserve"></text>
+<text class="note" x="24" y="356" xml:space="preserve"># Require OK before continuing. The tool checks this hash again.</text>
+<text class="note" x="24" y="379" xml:space="preserve"># Download: 551,808-byte BSP U-Boot 2015.07 (March 2019).</text>
+<text class="note" x="24" y="402" xml:space="preserve"># Retained board DDR/FSBL and factory data make the full hash board-specific.</text>
+<text class="note" x="24" y="425" xml:space="preserve"># This component hash cannot establish a whole-chip match or skip a backup.</text>
+  <rect class="cursor" x="24" y="456" width="9" height="17"/>
+</g>
+<g id="frame-2" class="frame">
+  <text class="phase" x="1116" y="29" text-anchor="end">3/5  Restore the vendor loader</text>
+  <text class="command" x="24" y="80" xml:space="preserve">bpi-m4-spi --original &quot;${spi_test_dir:?}/u-boot-bpi-m4.bin&quot; \</text>
+<text class="command" x="24" y="103" xml:space="preserve">  --original-sha256 &quot;${vendor_sha256:?}&quot; \</text>
+<text class="command" x="24" y="126" xml:space="preserve">  restore-original 2 &quot;$spi_test_dir/restore&quot;</text>
+<text class="output" x="24" y="149" xml:space="preserve">...</text>
+<text class="output" x="24" y="172" xml:space="preserve">new full-chip backup</text>
+<text class="success" x="24" y="195" xml:space="preserve">Preparation performed no erase/write or reboot.</text>
+<text class="operation" x="24" y="218" xml:space="preserve">Programming target; keep power on until full verification finishes.</text>
+<text class="output" x="24" y="241" xml:space="preserve">...</text>
+<text class="success" x="24" y="264" xml:space="preserve">Complete 16777216-byte target verified. No reboot performed.</text>
+<text class="output" x="24" y="287" xml:space="preserve"></text>
+<text class="note" x="24" y="310" xml:space="preserve"># This command writes SPI after preparing and validating its stage.</text>
+<text class="note" x="24" y="333" xml:space="preserve"># Your original current chip is saved in restore/stage/ORIGINAL.BIN.</text>
+<text class="note" x="24" y="356" xml:space="preserve"># Keep power on; require complete verification before the next command.</text>
+<text class="note" x="24" y="379" xml:space="preserve"># For a process test, keep Linux running: do not reboot between writes.</text>
+<text class="note" x="24" y="402" xml:space="preserve"># For exact original restoration, use your private full-chip backup instead.</text>
+  <rect class="cursor" x="24" y="433" width="9" height="17"/>
+</g>
+<g id="frame-3" class="frame">
+  <text class="phase" x="1116" y="29" text-anchor="end">4/5  Flash our 2 GiB firmware again</text>
+  <text class="command" x="24" y="80" xml:space="preserve">bpi-m4-spi flash 2 &quot;${spi_test_dir:?}/update&quot;</text>
+<text class="output" x="24" y="103" xml:space="preserve">...</text>
+<text class="operation" x="24" y="126" xml:space="preserve">Programming target; keep power on until full verification finishes.</text>
+<text class="operation" x="24" y="149" xml:space="preserve">Erase/program block 0x30000 (4096 bytes)</text>
+<text class="output" x="24" y="172" xml:space="preserve">...</text>
+<text class="success" x="24" y="195" xml:space="preserve">Complete 16777216-byte target verified. No reboot performed.</text>
+<text class="output" x="24" y="218" xml:space="preserve"></text>
+<text class="command" x="24" y="241" xml:space="preserve">bpi-m4-spi inspect</text>
+<text class="output" x="24" y="264" xml:space="preserve">...</text>
+<text class="note" x="24" y="287" xml:space="preserve"># The full-chip SHA256 is reported; verify your saved target/stage too.</text>
+<text class="note" x="24" y="310" xml:space="preserve"># Only changed blocks: erase -&gt; blank check -&gt; program -&gt; readback.</text>
+<text class="note" x="24" y="333" xml:space="preserve"># ROM, parameters, DDR/FSBL and factory data remain unchanged.</text>
+<text class="note" x="24" y="356" xml:space="preserve"># Repeating the same target performs no writes.</text>
+<text class="note" x="24" y="379" xml:space="preserve"># Never flash a partial boot.bin directly onto /dev/mtd0.</text>
+  <rect class="cursor" x="24" y="410" width="9" height="17"/>
+</g>
+<g id="frame-4" class="frame">
+  <text class="phase" x="1116" y="29" text-anchor="end">5/5  Optional rollback to the vendor loader</text>
+  <text class="command" x="24" y="80" xml:space="preserve">bpi-m4-spi rollback &quot;${spi_test_dir:?}/update/stage&quot; &quot;$spi_test_dir/rollback&quot;</text>
+<text class="output" x="24" y="103" xml:space="preserve">...</text>
+<text class="success" x="24" y="126" xml:space="preserve">Preparation performed no erase/write or reboot.</text>
+<text class="output" x="24" y="149" xml:space="preserve"></text>
+<text class="command" x="24" y="172" xml:space="preserve">bpi-m4-spi apply &quot;${spi_test_dir:?}/rollback/stage&quot;</text>
+<text class="output" x="24" y="195" xml:space="preserve">...</text>
+<text class="success" x="24" y="218" xml:space="preserve">Complete 16777216-byte target verified. No reboot performed.</text>
+<text class="output" x="24" y="241" xml:space="preserve"></text>
+<text class="note" x="24" y="264" xml:space="preserve"># This returns to the vendor loader installed in step 3.</text>
+<text class="note" x="24" y="287" xml:space="preserve"># For the exact pre-test SPI, use restore/stage as the rollback source.</text>
+<text class="note" x="24" y="310" xml:space="preserve"># Keep the test directory and a verified copy on another device.</text>
+<text class="note" x="24" y="333" xml:space="preserve"># Legacy boot: manually power-cycle with the intended 4.9/5.9 SD image.</text>
+<text class="note" x="24" y="356" xml:space="preserve"># SPI restoration does not install or replace the SD kernel.</text>
+<text class="note" x="24" y="379" xml:space="preserve"># Failed update: attempt restoration. Exit 2 = verified, 3 = failed.</text>
+  <rect class="cursor" x="24" y="410" width="9" height="17"/>
+</g>
+<g id="overview">
+  <text class="phase" x="1116" y="29" text-anchor="end">Workflow overview</text>
+  <text class="command" x="24" y="80" xml:space="preserve">bpi-m4-spi inspect</text>
+<text class="note" x="24" y="103" xml:space="preserve"># Download the pinned BSP loader and verify its SHA256 first.</text>
+<text class="note" x="24" y="126" xml:space="preserve"># spi-flash.txt and README contain the copy-paste download commands.</text>
+<text class="output" x="24" y="149" xml:space="preserve"></text>
+<text class="command" x="24" y="172" xml:space="preserve">bpi-m4-spi --original &quot;${spi_test_dir:?}/u-boot-bpi-m4.bin&quot; \</text>
+<text class="command" x="24" y="195" xml:space="preserve">  --original-sha256 &quot;${vendor_sha256:?}&quot; \</text>
+<text class="command" x="24" y="218" xml:space="preserve">  restore-original 2 &quot;$spi_test_dir/restore&quot;</text>
+<text class="command" x="24" y="241" xml:space="preserve">bpi-m4-spi flash 2 &quot;${spi_test_dir:?}/update&quot;</text>
+<text class="output" x="24" y="264" xml:space="preserve"></text>
+<text class="command" x="24" y="287" xml:space="preserve">bpi-m4-spi rollback &quot;${spi_test_dir:?}/update/stage&quot; &quot;$spi_test_dir/rollback&quot;</text>
+<text class="command" x="24" y="310" xml:space="preserve">bpi-m4-spi apply &quot;${spi_test_dir:?}/rollback/stage&quot;</text>
+<text class="output" x="24" y="333" xml:space="preserve"></text>
+<text class="note" x="24" y="356" xml:space="preserve"># Run manually in the same board root shell; confirmed 2 GiB RAM.</text>
+<text class="note" x="24" y="379" xml:space="preserve"># Keep Linux running between writes for a process-only test.</text>
+<text class="note" x="24" y="402" xml:space="preserve"># Require complete 16 MiB verification after each write.</text>
+<text class="note" x="24" y="425" xml:space="preserve"># No automatic reboot; legacy boot needs its own 4.9/5.9 SD image.</text>
+<text class="output" x="24" y="448" xml:space="preserve"></text>
+<text class="note" x="24" y="471" xml:space="preserve"># Public vendor loader is not an exact full-chip factory image.</text>
+</g>
+<path d="M24 599H1116" stroke="#26333e"/>
+<text class="footer" x="24" y="625">Illustrative workflow · accelerated timing · commands are run manually · no automatic reboot</text>
+</svg>

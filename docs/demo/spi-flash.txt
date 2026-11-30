@@ -1,0 +1,87 @@
+# Illustrative workflow, not a hardware recording.
+# Run command blocks manually in the same board root shell; RAM here is 2 GiB.
+# Commands have no prompt prefix, so they can be copied directly.
+# Output is condensed; timing is accelerated, not actual programming duration.
+# The public original is a vendor loader, not this board's exact factory image.
+# Inspect output below is the reported tools 2.0 board read; writes are examples.
+
+# frame: 1/5  Inspect the board
+bpi-m4-spi --version
+bpi-m4-spi 2.0-1.gitab3cb3795b04.fc45
+
+bpi-m4-spi inspect
+NOR: /dev/mtd0 (bpi-m4-boot-nor), 16777216 bytes, erase 4096 bytes
+Sysfs: /sys/devices/platform/soc@0/9801a800.flash-controller/mtd/mtd0
+SHA256 4a1b373eba4051767e9446e6494814bbbd558bcaa5aeb3012f1386fd5fb51dc8
+
+# Our target is already installed here: flashing it again is a no-op.
+# To exercise real writes: restore the vendor loader, then flash ours.
+# Use 2 for a confirmed 2 GiB board; 1 has different DDR settings.
+# Installing the RPMs only puts files on disk.
+
+# frame: 2/5  Download and verify the original
+spi_test_dir="$(mktemp -d /var/tmp/spi-test.XXXXXX)"
+bsp_revision='25f5b88ec4ba34029f964693dc34028b26e6c67c'
+bsp_url='https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp'
+vendor_sha256='7bb1a0310090aac90dcac9a6e792120639039fbdebd4a4789a9770c63df60915'
+curl -fL \
+  "$bsp_url/$bsp_revision/rtk-pack/rtk/bpi-m4/"\
+"configs/default/linux/u-boot-bpi-m4.bin" \
+  -o "${spi_test_dir:?}/u-boot-bpi-m4.bin" &&
+printf '%s  %s\n' "$vendor_sha256" "$spi_test_dir/u-boot-bpi-m4.bin" |
+  sha256sum --check --strict
+/var/tmp/spi-test.EXAMPLE/u-boot-bpi-m4.bin: OK
+
+# Require OK before continuing. The tool checks this hash again.
+# Download: 551,808-byte BSP U-Boot 2015.07 (March 2019).
+# Retained board DDR/FSBL and factory data make the full hash board-specific.
+# This component hash cannot establish a whole-chip match or skip a backup.
+
+# frame: 3/5  Restore the vendor loader
+bpi-m4-spi --original "${spi_test_dir:?}/u-boot-bpi-m4.bin" \
+  --original-sha256 "${vendor_sha256:?}" \
+  restore-original 2 "$spi_test_dir/restore"
+...
+new full-chip backup
+Preparation performed no erase/write or reboot.
+Programming target; keep power on until full verification finishes.
+...
+Complete 16777216-byte target verified. No reboot performed.
+
+# This command writes SPI after preparing and validating its stage.
+# Your original current chip is saved in restore/stage/ORIGINAL.BIN.
+# Keep power on; require complete verification before the next command.
+# For a process test, keep Linux running: do not reboot between writes.
+# For exact original restoration, use your private full-chip backup instead.
+
+# frame: 4/5  Flash our 2 GiB firmware again
+bpi-m4-spi flash 2 "${spi_test_dir:?}/update"
+...
+Programming target; keep power on until full verification finishes.
+Erase/program block 0x30000 (4096 bytes)
+...
+Complete 16777216-byte target verified. No reboot performed.
+
+bpi-m4-spi inspect
+...
+# The full-chip SHA256 is reported; verify your saved target/stage too.
+# Only changed blocks: erase -> blank check -> program -> readback.
+# ROM, parameters, DDR/FSBL and factory data remain unchanged.
+# Repeating the same target performs no writes.
+# Never flash a partial boot.bin directly onto /dev/mtd0.
+
+# frame: 5/5  Optional rollback to the vendor loader
+bpi-m4-spi rollback "${spi_test_dir:?}/update/stage" "$spi_test_dir/rollback"
+...
+Preparation performed no erase/write or reboot.
+
+bpi-m4-spi apply "${spi_test_dir:?}/rollback/stage"
+...
+Complete 16777216-byte target verified. No reboot performed.
+
+# This returns to the vendor loader installed in step 3.
+# For the exact pre-test SPI, use restore/stage as the rollback source.
+# Keep the test directory and a verified copy on another device.
+# Legacy boot: manually power-cycle with the intended 4.9/5.9 SD image.
+# SPI restoration does not install or replace the SD kernel.
+# Failed update: attempt restoration. Exit 2 = verified, 3 = failed.

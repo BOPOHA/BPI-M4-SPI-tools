@@ -174,17 +174,33 @@ the exact full image. A raw boot region restores its header/payload while
 preserving the rest of the current chip.
 
 The vendor BSP also provides a recognized **loader component**, not a whole
-chip or self-flashing image. Pinned source and SHA256:
+chip or self-flashing image. The [README board test](../README.md#board-test-get-the-original-loader-restore-it-flash-ours)
+and [SVG demo](demo/spi-flash.svg) show how to download it, restore it, and
+flash our 2 GiB firmware again without rebooting between writes.
+
+Copy these commands into the same board root shell. They create a new private
+test directory, download from the pinned BSP revision, and verify SHA256:
 
 ```sh
-curl -fL 'https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp/25f5b88ec4ba34029f964693dc34028b26e6c67c/rtk-pack/rtk/bpi-m4/configs/default/linux/u-boot-bpi-m4.bin' \
-  -o original-uboot.bin
-printf '%s  original-uboot.bin\n' \
-  7bb1a0310090aac90dcac9a6e792120639039fbdebd4a4789a9770c63df60915 \
-  | sha256sum --check --strict
-/var/tmp/bpi-m4-spi --original /absolute/path/original-uboot.bin \
-  --original-sha256 7bb1a0310090aac90dcac9a6e792120639039fbdebd4a4789a9770c63df60915 \
-  restore-original 2 /var/tmp/spi-go-vendor
+spi_test_dir="$(mktemp -d /var/tmp/spi-test.XXXXXX)"
+bsp_revision='25f5b88ec4ba34029f964693dc34028b26e6c67c'
+bsp_url='https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp'
+vendor_sha256='7bb1a0310090aac90dcac9a6e792120639039fbdebd4a4789a9770c63df60915'
+curl -fL \
+  "$bsp_url/$bsp_revision/rtk-pack/rtk/bpi-m4/"\
+"configs/default/linux/u-boot-bpi-m4.bin" \
+  -o "${spi_test_dir:?}/u-boot-bpi-m4.bin" &&
+printf '%s  %s\n' "$vendor_sha256" "$spi_test_dir/u-boot-bpi-m4.bin" |
+  sha256sum --check --strict
+```
+
+Require `u-boot-bpi-m4.bin: OK`. Then use the installed executable to restore
+the loader on a confirmed **2 GiB** board; this command writes SPI:
+
+```sh
+bpi-m4-spi --original "${spi_test_dir:?}/u-boot-bpi-m4.bin" \
+  --original-sha256 "${vendor_sha256:?}" \
+  restore-original 2 "$spi_test_dir/restore"
 ```
 
 This component is 551,808 bytes and identifies U-Boot 2015.07, Mar 29 2019.

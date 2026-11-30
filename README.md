@@ -16,6 +16,80 @@ is still required; the executable does not provide a kernel controller driver.
 
 See [installation, original restoration and manual board testing](docs/SPI-INSTALL.md).
 
+## Board test: get the original loader, restore it, flash ours
+
+![Animated terminal walkthrough: download and verify the original vendor loader, restore it, flash our SPI and roll back](docs/demo/spi-flash.svg)
+
+[Copyable transcript](docs/demo/spi-flash.txt). The SVG is an illustrative
+walkthrough with accelerated timing, not a recording of hardware writes.
+
+The commands below are for a **2 GiB board**, with both COPR packages installed
+and tools **2.0 or later**. Run them manually in the board's root terminal,
+using the same shell throughout. Keep power on during programming and wait
+for each operation to finish successfully before continuing.
+
+First inspect the chip, then download the original vendor U-Boot component
+from a pinned BPI-M4 BSP revision and check its pinned hash:
+
+```sh
+bpi-m4-spi --version
+bpi-m4-spi inspect
+
+spi_test_dir="$(mktemp -d /var/tmp/spi-test.XXXXXX)"
+bsp_revision='25f5b88ec4ba34029f964693dc34028b26e6c67c'
+bsp_url='https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp'
+vendor_sha256='7bb1a0310090aac90dcac9a6e792120639039fbdebd4a4789a9770c63df60915'
+curl -fL \
+  "$bsp_url/$bsp_revision/rtk-pack/rtk/bpi-m4/"\
+"configs/default/linux/u-boot-bpi-m4.bin" \
+  -o "${spi_test_dir:?}/u-boot-bpi-m4.bin" &&
+printf '%s  %s\n' "$vendor_sha256" "$spi_test_dir/u-boot-bpi-m4.bin" |
+  sha256sum --check --strict
+```
+
+Require `u-boot-bpi-m4.bin: OK`. The download is a 551,808-byte vendor loader
+(U-Boot 2015.07, March 2019). It is packed with your board's retained DDR/FSBL
+and factory data by the tool; the resulting full-chip hash is board-specific.
+An exact restoration of your own original SPI instead uses your
+[private full-chip backup](docs/SPI-INSTALL.md#skip-a-backup-for-a-known-complete-original).
+
+Restore the downloaded vendor loader. This command **writes SPI** and keeps a
+full backup of the current chip in the new `restore` stage:
+
+```sh
+bpi-m4-spi --original "${spi_test_dir:?}/u-boot-bpi-m4.bin" \
+  --original-sha256 "${vendor_sha256:?}" \
+  restore-original 2 "$spi_test_dir/restore"
+```
+
+Require `Complete 16777216-byte target verified. No reboot performed.`
+To test the writing process, keep the current Linux session running and
+flash our **2 GiB** firmware next:
+
+```sh
+bpi-m4-spi flash 2 "${spi_test_dir:?}/update"
+bpi-m4-spi inspect
+```
+
+This selects `/usr/lib/bpi-m4/spi/2GB/boot.bin` and assembles/verifies the full
+chip image. Reapplying an already installed target performs no writes.
+Use `1` only on a physically confirmed 1 GiB board; the two RAM variants have
+different DDR settings. Do not program either partial `boot.bin` directly
+onto `/dev/mtd0`.
+
+Optional rollback returns to the vendor loader installed earlier in this test:
+
+```sh
+bpi-m4-spi rollback "${spi_test_dir:?}/update/stage" "$spi_test_dir/rollback"
+bpi-m4-spi apply "${spi_test_dir:?}/rollback/stage"
+```
+
+Keep the test directory and a verified copy on another device. To return to
+the exact SPI state from before the test, use `restore/stage` as the rollback
+source instead. No command reboots. A vendor-loader boot test requires a
+manual power cycle with the intended legacy SD image; SPI flashing does not
+install or change that SD image's 4.9/5.9 kernel.
+
 ## Build and delivery
 
 The following commands are optional local development checks. Use the Git/COPR
@@ -90,18 +164,12 @@ bpi-m4-spi rollback /var/tmp/spi-update/stage /var/tmp/spi-rollback
 bpi-m4-spi apply /var/tmp/spi-rollback/stage
 ```
 
-Original restoration also works without an earlier update stage:
-
-```sh
-bpi-m4-spi --original /path/original.bin --original-sha256 TRUSTED_SHA256 \
-  restore-original 2 /var/tmp/spi-original
-```
-
-The original can be a complete chip image, a raw boot region, or the BSP's
-recognized vendor `u-boot-bpi-m4.bin` component. The vendor component is packed
-with the installed DDR/FSBL records. ROM, parameters and factory data are
-preserved. See the guide for the pinned vendor URL/hash and the distinction
-between restoring a loader and reproducing a complete chip image.
+Original restoration also works without an earlier update stage. The
+[board test above](#board-test-get-the-original-loader-restore-it-flash-ours)
+includes the pinned download, checksum and restoration commands. The original
+can be a complete chip image, a raw boot region, or the BSP's recognized
+vendor `u-boot-bpi-m4.bin` component. ROM, parameters and factory data are
+preserved; see the guide for [original restoration](docs/SPI-INSTALL.md#restore-the-original-spi).
 
 A trusted complete original image can be reused during installation:
 
