@@ -22,11 +22,11 @@ build:
 # Userspace-only local build, following hamsterd's portable Go pattern.
 tools:
 	mkdir -p bin
-	$(GO) build -buildvcs=false -trimpath -ldflags='-s -w' -o bin/bpi-m4-spi-image ./cmd/bpi-m4-spi-image
+	$(GO) build -buildvcs=false -trimpath -ldflags='-s -w' -o bin/bpi-m4-spi ./cmd/bpi-m4-spi
 vet:
-	$(GO) vet ./cmd/bpi-m4-spi-image
+	$(GO) vet ./...
 test: vet
-	bash -n scripts/bpi-m4-spi
+	$(GO) test ./...
 	python3 -m unittest discover -s tests -p 'test_spi_update.py' -v
 
 clean:

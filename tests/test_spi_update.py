@@ -1,8 +1,7 @@
-"""Run the native image helper and actual Bash programming loop on fake NOR."""
+"""Exercise the single Go binary with independent vendor-format fixtures."""
 import hashlib
 import os
 from pathlib import Path
-import shlex
 import struct
 import subprocess
 import tempfile
@@ -29,11 +28,11 @@ class SpiUpdateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.build = tempfile.TemporaryDirectory()
-        cls.tool = Path(os.getenv('SPI_IMAGE_TOOL', str(Path(cls.build.name) / 'image-tool')))
-        if os.getenv('SPI_IMAGE_TOOL'):
+        cls.tool = Path(os.getenv('SPI_TOOL', str(Path(cls.build.name) / 'bpi-m4-spi')))
+        if os.getenv('SPI_TOOL'):
             return
         subprocess.run(['go', 'build', '-buildvcs=false', '-trimpath', '-ldflags=-s -w',
-                        '-o', str(cls.tool), './cmd/bpi-m4-spi-image'], cwd=ROOT,
+                        '-o', str(cls.tool), './cmd/bpi-m4-spi'], cwd=ROOT,
                        env=dict(os.environ, CGO_ENABLED='0', GOTOOLCHAIN='local'), check=True)
 
     @classmethod
@@ -55,7 +54,7 @@ class SpiUpdateTests(unittest.TestCase):
         self.stage.mkdir()
 
     def run_tool(self, *args, ok=True):
-        result = subprocess.run([str(self.tool)] + list(map(str, args)), capture_output=True, text=True)
+        result = subprocess.run([str(self.tool), 'image'] + list(map(str, args)), capture_output=True, text=True)
         if ok:
             self.assertEqual(result.returncode, 0, result.stderr)
         else:
@@ -154,126 +153,13 @@ class SpiUpdateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 4)
         self.assertEqual(list(other.iterdir()), [])
 
-    def fake_loop(self, fault='', mismatch=False):
-        self.prepare()
-        tools = self.path / 'tools'
-        tools.mkdir()
-        chip = self.path / 'chip'
-        chip.write_bytes(self.original)
-        fixture = '''#!/usr/bin/python3
-import os,pathlib,sys
-chip=pathlib.Path(os.environ['CHIP'])
-log=pathlib.Path(os.environ['LOG'])
-name=pathlib.Path(sys.argv[0]).name
-with log.open('a') as f:f.write(name+' '+repr(sys.argv[1:])+'\\n')
-if name=='mtd_debug':
- assert sys.argv[1:5]==['read',os.environ['CHIP'],'0','16777216']
- data=chip.read_bytes()
- if os.environ.get('MISMATCH') and log.read_text().count('mtd_debug')==2:data=b'X'+data[1:]
- pathlib.Path(sys.argv[5]).write_bytes(data)
-else:
- assert sys.argv[1:3]==['-p','-v']
- data=pathlib.Path(sys.argv[3]).read_bytes()
- fault=os.environ.get('FAULT','')
- if fault=='always' or fault in ['once','verify'] and log.read_text().count('flashcp')==1:
-  chip.write_bytes(data[:10000]+b'X'+data[10001:])
-  sys.exit(0 if fault=='verify' else 1)
- chip.write_bytes(data)
-'''
-        for name in ['mtd_debug', 'flashcp']:
-            (tools / name).write_text(fixture)
-            (tools / name).chmod(0o755)
-        firmware = self.path / 'firmware/2GB'
-        firmware.mkdir(parents=True)
-        (firmware / 'header-key.bin').write_bytes(bytes(16))
-        script = (ROOT / 'scripts/bpi-m4-spi').read_text().rsplit('main "$@"', 1)[0]
-        runner = self.path / 'loop'
-        # Override paths only in the test harness; production has no bypass mode.
-        script += '\nimage_tool='+shlex.quote(str(self.tool))
-        script += '\nfirmware='+shlex.quote(str(firmware.parent))
-        script += '\ndevice='+shlex.quote(str(chip))+'\nram=2\nerase=4096\n'
-        script += 'program_image "$1"\n'
-        runner.write_text(script)
-        env = dict(os.environ, PATH=str(tools)+':'+os.environ['PATH'],
-                   CHIP=str(chip), LOG=str(self.path / 'operations'),
-                   FAULT=fault, MISMATCH='1' if mismatch else '')
-        return runner, env
-
-    def loop(self, runner, env):
-        return subprocess.run(['bash', str(runner), str(self.stage)], env=env, capture_output=True, text=True)
-
-    def test_real_bash_programming_and_rollback(self):
-        runner, env = self.fake_loop()
-        result = self.loop(runner, env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((self.path / 'chip').read_bytes(), (self.stage / 'TARGET.BIN').read_bytes())
-        before = (self.stage / 'ORIGINAL.BIN').read_bytes()
-        target = (self.stage / 'TARGET.BIN').read_bytes()
-        (self.stage / 'ORIGINAL.BIN').write_bytes(target)
-        (self.stage / 'TARGET.BIN').write_bytes(before)
-        result = self.loop(runner, env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((self.path / 'chip').read_bytes(), self.original)
-
-    def test_program_failure_readback_failure_and_failed_restoration(self):
-        runner, env = self.fake_loop()
-        for fault, code in [('once', 2), ('verify', 2), ('always', 3)]:
-            with self.subTest(fault=fault):
-                (self.path / 'chip').write_bytes(self.original)
-                (self.path / 'operations').unlink(missing_ok=True)
-                env['FAULT'] = fault
-                result = self.loop(runner, env)
-                self.assertEqual(result.returncode, code, result.stderr)
-                if code == 2:
-                    self.assertEqual((self.path / 'chip').read_bytes(), self.original)
-                else:
-                    self.assertIn('Keep power on', result.stderr)
-
-    def test_noop_changed_baseline_and_mismatching_reads_never_program(self):
-        runner, env = self.fake_loop()
-        chip = self.path / 'chip'
-        chip.write_bytes((self.stage / 'TARGET.BIN').read_bytes())
-        self.assertEqual(self.loop(runner, env).returncode, 0)
-        chip.write_bytes(b'X' + self.original[1:])
-        self.assertIn('baseline', self.loop(runner, env).stderr)
-        chip.write_bytes(self.original)
-        (self.path / 'operations').unlink()
-        env['MISMATCH'] = '1'
-        self.assertIn('reads differ', self.loop(runner, env).stderr)
-        self.assertNotIn('flashcp', (self.path / 'operations').read_text())
-
-    def test_uart_instructions_use_stage_span_and_standard_crc(self):
-        import zlib
-        result = self.prepare()
-        (self.stage / 'SPAN').write_text(result.stdout)
-        recovery = self.path / 'recovery'
-        recovery.mkdir()
-        (recovery / 'SPICRC.BIN').write_bytes(bytes(88))
-        script = (ROOT / 'scripts/bpi-m4-spi').read_text().rsplit('main "$@"', 1)[0]
-        runner = self.path / 'instructions'
-        runner.write_text(script+'\nimage_tool='+shlex.quote(str(self.tool))+'\nrecovery_instructions "$1"\n')
-        result = subprocess.run(['bash', str(runner), str(self.path)], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        commands = (recovery / 'UART-RAM.txt').read_text()
-        start, count = map(int, (self.stage / 'SPAN').read_text().split())
-        self.assertIn(f'rtkspi erase 0x{start:x} 0x{count:x}', commands)
-        self.assertIn(f'rtkspi write 0x{start:x} 0x{0x24000000+start:x} 0x{count:x}', commands)
-        crc = zlib.crc32((self.stage / 'TARGET.BIN').read_bytes())
-        self.assertIn(f'CRC32 {crc:08x}', commands)
-        self.assertIn('No vendor writer', (recovery / 'RAM-HANDOFF.txt').read_text())
-        subprocess.run(['sha256sum', '--check', '--strict', 'SHA256SUMS'], cwd=recovery,
-                       stdout=subprocess.DEVNULL, check=True)
-
     def extracted_bundle(self):
+        import shutil
         bundle = self.path / 'bundle'
         fw = bundle / 'usr/lib/bpi-m4/spi/2GB'
         fw.mkdir(parents=True)
-        (bundle / 'usr/libexec').mkdir()
         (bundle / 'usr/bin').mkdir()
-        import shutil
-        shutil.copy2(self.tool, bundle / 'usr/libexec/bpi-m4-spi-image')
-        shutil.copy2(ROOT / 'scripts/bpi-m4-spi', bundle / 'usr/bin/bpi-m4-spi')
-        shutil.copy2(ROOT / 'scripts/bpi-m4-spi', bundle / 'bpi-m4-spi')
+        shutil.copy2(self.tool, bundle / 'usr/bin/bpi-m4-spi')
         (fw / 'boot.bin').write_bytes(region(3000))
         (fw / 'header-key.bin').write_bytes(bytes(16))
         (fw / 'build-info').write_text('repository=BOPOHA/BPI-M4-SPI\nrevision=fixture\nram_gib=2\n')
@@ -282,60 +168,143 @@ else:
         struct.pack_into('<II', template, 12, 0xd2800002, 0xf2a00002)
         (fw.parent / 'handoff-template.bin').write_bytes(template)
         for directory, files in [(fw.parent, fw.parent),
-                                 (bundle / 'usr/share/bpi-m4-spi-tools', bundle / 'usr')]:
+                                 (bundle / 'usr/share/bpi-m4-spi-tools', bundle / 'usr/bin')]:
             directory.mkdir(parents=True, exist_ok=True)
             names = sorted(str(p.relative_to(bundle)) for p in files.rglob('*')
-                           if p.is_file() and p.name != 'SHA256SUMS' and
-                           (directory == fw.parent or '/lib/bpi-m4/spi/' not in str(p)))
-            sums = subprocess.check_output(['sha256sum']+names, cwd=bundle)
-            (directory / 'SHA256SUMS').write_bytes(sums)
+                           if p.is_file() and p.name != 'SHA256SUMS')
+            (directory / 'SHA256SUMS').write_bytes(subprocess.check_output(['sha256sum']+names, cwd=bundle))
         return bundle
 
-    def test_first_install_from_unpacked_rpm_and_uart_captures(self):
+    def board_command(self, bundle, *args, ok=True):
+        # No external utilities are available to the program at runtime.
+        result = subprocess.run([str(bundle / 'usr/bin/bpi-m4-spi')]+list(map(str, args)),
+                                env=dict(os.environ, PATH='/nonexistent'), capture_output=True, text=True)
+        if ok:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0)
+        return result
+
+    def prepare_board(self, bundle, work, *options):
+        return self.board_command(bundle, *options, 'prepare-files', '2', self.path / 'a',
+                                  self.path / 'b', '4096', work)
+
+    def test_first_install_unpacked_rpm_and_native_uart_instructions(self):
+        import zlib
         bundle = self.extracted_bundle()
         work = self.path / 'first-install'
-        env = dict(os.environ)
-        env.pop('SPI_IMAGE_TOOL', None)
-        command = ['bash', str(bundle / 'bpi-m4-spi'), 'prepare-files', '2',
-                   str(self.path / 'a'), str(self.path / 'b'), '4096', str(work)]
-        result = subprocess.run(command, env=env, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.prepare_board(bundle, work)
         self.assertEqual((work / 'stage/ORIGINAL.BIN').read_bytes(), self.original)
         self.assertEqual((work / 'stage/TARGET.BIN').stat().st_size, CAPACITY)
-        self.assertIn('no erase/write', result.stdout)
-        self.assertTrue((work / 'recovery/UART-RAM.txt').exists())
-        subprocess.run(['sha256sum', '--check', '--strict', 'SHA256SUMS'], cwd=work / 'stage',
-                       stdout=subprocess.DEVNULL, check=True)
-        # Corrupted firmware and a mismatching downloaded script fail before staging.
-        for file in [bundle / 'usr/lib/bpi-m4/spi/2GB/boot.bin',
-                     bundle / 'usr/libexec/bpi-m4-spi-image', bundle / 'bpi-m4-spi']:
+        self.assertEqual(work.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((work / 'stage/TARGET.BIN').stat().st_mode & 0o777, 0o600)
+        start, count = map(int, (work / 'stage/SPAN').read_text().split())
+        commands = (work / 'recovery/UART-RAM.txt').read_text()
+        self.assertIn(f'rtkspi erase 0x{start:x} 0x{count:x}', commands)
+        self.assertIn(f'rtkspi write 0x{start:x} 0x{0x24000000+start:x} 0x{count:x}', commands)
+        crc = zlib.crc32((work / 'stage/TARGET.BIN').read_bytes())
+        self.assertIn(f'CRC32 {crc:08x}', commands)
+        for directory in [work, work / 'stage', work / 'recovery']:
+            subprocess.run(['sha256sum', '--check', '--strict', 'SHA256SUMS'], cwd=directory,
+                           stdout=subprocess.DEVNULL, check=True)
+        for file in [bundle / 'usr/lib/bpi-m4/spi/2GB/boot.bin', bundle / 'usr/bin/bpi-m4-spi']:
             saved = file.read_bytes()
-            file.write_bytes(saved+b'\n# changed\n')
+            file.write_bytes(saved+b'changed')
             bad = self.path / 'rejected'
-            result = subprocess.run(command[:-1]+[str(bad)], env=env, capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
+            self.board_command(bundle, 'prepare-files', '2', self.path / 'a', self.path / 'b',
+                               '4096', bad, ok=False)
             self.assertFalse(bad.exists())
-            file.write_bytes(saved)
+            restored = file.with_name(file.name + '.restored')
+            restored.write_bytes(saved)
+            restored.chmod(file.stat().st_mode & 0o777)
+            restored.replace(file)
+
+    def test_known_original_skips_backup_and_rollback_uses_reference(self):
+        bundle = self.extracted_bundle()
+        work = self.path / 'known'
+        opts = ['--original', self.path / 'a', '--original-sha256', hashlib.sha256(self.original).hexdigest()]
+        result = self.prepare_board(bundle, work, *opts)
+        self.assertIn('no new chip backup', result.stdout)
+        self.assertFalse((work / 'stage/ORIGINAL.BIN').exists())
+        self.assertTrue((work / 'stage/ORIGINAL_REF').exists())
+        target = work / 'stage/TARGET.BIN'
+        back = self.path / 'rollback'
+        self.board_command(bundle, 'rollback-files', work / 'stage', target, target, '4096', back)
+        self.assertEqual((back / 'stage/TARGET.BIN').read_bytes(), self.original)
+        # A reference changed after preparation must reject rollback before staging.
+        (self.path / 'a').write_bytes(b'X'+self.original[1:])
+        self.board_command(bundle, 'rollback-files', work / 'stage', target, target, '4096',
+                           self.path / 'bad-reference', ok=False)
+        self.assertFalse((self.path / 'bad-reference').exists())
+
+    def test_unknown_original_keeps_backup_and_wrong_hash_rejects(self):
+        bundle = self.extracted_bundle()
+        changed = bytearray(self.original)
+        changed[-1] ^= 1
+        ref = self.path / 'other-original'
+        ref.write_bytes(changed)
+        opts = ['--original', ref, '--original-sha256', hashlib.sha256(changed).hexdigest()]
+        work = self.path / 'unknown'
+        self.prepare_board(bundle, work, *opts)
+        self.assertEqual((work / 'stage/ORIGINAL.BIN').read_bytes(), self.original)
+        self.assertFalse((work / 'stage/ORIGINAL_REF').exists())
+        self.board_command(bundle, '--original', ref, '--original-sha256', '0'*64,
+                           'prepare-files', '2', self.path / 'a', self.path / 'b', '4096',
+                           self.path / 'bad-hash', ok=False)
+        self.assertFalse((self.path / 'bad-hash').exists())
+
+    def test_stage_corruption_and_duplicate_checksums_reject_rollback(self):
+        bundle = self.extracted_bundle()
+        work = self.path / 'stage-validation'
+        self.prepare_board(bundle, work)
+        target = work / 'stage/TARGET.BIN'
+        sums = work / 'stage/SHA256SUMS'
+        saved = sums.read_bytes()
+        for damaged in [saved.splitlines(keepends=True)[0], saved+saved.splitlines(keepends=True)[0]]:
+            sums.write_bytes(damaged)
+            self.board_command(bundle, 'rollback-files', work / 'stage', target, target, '4096',
+                               self.path / 'bad-stage', ok=False)
+        sums.write_bytes(saved)
+        target.write_bytes(b'changed')
+        self.board_command(bundle, 'rollback-files', work / 'stage', target, target, '4096',
+                           self.path / 'bad-stage', ok=False)
+        self.assertFalse((self.path / 'bad-stage').exists())
+
+    def test_hash_verified_original_full_image_restore(self):
+        bundle = self.extracted_bundle()
+        work = self.path / 'forward'
+        self.prepare_board(bundle, work)
+        target = work / 'stage/TARGET.BIN'
+        back = self.path / 'original-restore'
+        self.board_command(bundle, '--original', self.path / 'a', '--original-sha256',
+                           hashlib.sha256(self.original).hexdigest(), 'restore-original-files',
+                           '2', target, target, '4096', back)
+        self.assertEqual((back / 'stage/TARGET.BIN').read_bytes(), self.original)
+
+    def test_vendor_loader_repacked_with_retained_ddr_fsbl(self):
+        bundle = self.extracted_bundle()
+        loader = bytearray(b'V'*10000)
+        struct.pack_into('<I', loader, 0, 0x1400000a)
+        loader[100:119] = b'U-Boot 2015.07 rtkspi'
+        ref = self.path / 'vendor-loader'
+        ref.write_bytes(loader)
+        work = self.path / 'vendor-restore'
+        self.board_command(bundle, '--original', ref, '--original-sha256', hashlib.sha256(loader).hexdigest(),
+                           'restore-original-files', '2', self.path / 'a', self.path / 'b', '4096', work)
+        target = (work / 'stage/TARGET.BIN').read_bytes()
+        start = HEADER+96+600
+        self.assertEqual(target[start:start+len(loader)], loader)
+        self.assertEqual(target[:HEADER], self.original[:HEADER])
+        self.assertEqual(target[FACTORY:], self.original[FACTORY:])
+        self.assertEqual(target[start+len(loader):start+len(loader)+600], b'F'*600)
+        header = subprocess.check_output(['openssl', 'enc', '-d', '-aes-128-ecb', '-nopad',
+                                         '-K', bytes(16).hex()], input=target[HEADER:HEADER+96])
+        self.assertEqual(struct.unpack_from('<III', header), (80, len(loader)-520, 80))
+        self.assertEqual(header[64:], hashlib.sha256(header[:64]).digest())
+        self.assertEqual((work / 'recovery/SPIWR.BIN').read_bytes(), loader)
 
     def test_native_crc_without_new_coreutils_algorithm(self):
         import zlib
         result = self.run_tool('crc', self.path / 'a')
         self.assertEqual(result.stdout.strip(), f'{zlib.crc32(self.original):08x}')
         self.run_tool('crc', '/dev/null', ok=False)
-
-    def test_standard_stage_checksum_rejects_changed_target(self):
-        self.prepare()
-        (self.stage / 'RAM').write_text('2\n')
-        (self.stage / 'SPAN').write_text('196608 8192\n')
-        sums = subprocess.check_output(['sha256sum', 'ORIGINAL.BIN', 'TARGET.BIN', 'SPAN', 'RAM'], cwd=self.stage)
-        (self.stage / 'SHA256SUMS').write_bytes(sums)
-        script = (ROOT / 'scripts/bpi-m4-spi').read_text().rsplit('main "$@"', 1)[0]
-        runner = self.path / 'verify'
-        runner.write_text(script+'\nverify_stage "$1"\n')
-        command = ['bash', str(runner), str(self.stage)]
-        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
-        (self.stage / 'SHA256SUMS').write_bytes(sums.splitlines(keepends=True)[0])
-        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
-        (self.stage / 'SHA256SUMS').write_bytes(sums)
-        (self.stage / 'TARGET.BIN').write_bytes(b'changed')
-        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)

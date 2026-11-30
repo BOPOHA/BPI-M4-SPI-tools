@@ -1,111 +1,138 @@
 # BPI-M4-SPI-tools
 
-Portable Linux tools for the original Banana Pi BPI-M4 (Realtek RTD1395).
-The `bpi-m4-spi-tools` RPM contains a static Go image preparation program and
-one Bash command for complete private NOR captures and explicit user updates.
-Firmware is built separately in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI).
-Installing either package only places files on disk.
+One static Go executable for the original Banana Pi BPI-M4 / Realtek RTD1395:
+`bpi-m4-spi`. It prepares and flashes our SPI bootloader, updates an existing
+installation, restores the original vendor loader, and generates manual UART
+recovery instructions. Firmware is supplied separately by
+[BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI) and the
+[vorona/bpi-m4 COPR project](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/).
+Installing either RPM only puts files on disk.
 
-[Installation, first install on Ubuntu/Armbian, rollback and qualification](docs/SPI-INSTALL.md)
-uses directly downloaded/unpacked COPR RPMs or Fedora DNF. Preparation performs
-no erase/program or reboot; the user performs privileged operations manually.
+Version 2.0 replaces `scripts/bpi-m4-spi` and the separate image helper.
+Reads, erase/program operations, SHA256, AES, CRC32, locks and file persistence
+are handled in Go. The board needs no Bash, Python, OpenSSL, `mtd-utils` or RPM
+command to run the executable. A working whole-chip NOR **MTD character device**
+is still required; the executable does not provide a kernel controller driver.
 
-`make clean` removes the generated Go `bin/`, any `cache/`, `work/`, `out/`
-and Python bytecode caches in `tests/`. Personal configuration and local
-settings are preserved.
+See [installation, original restoration and manual board testing](docs/SPI-INSTALL.md).
 
-## Build
+## Build and delivery
 
-The user needs Git, Make and an already configured `copr-cli`:
+```sh
+make test
+make tools
+./bin/bpi-m4-spi --help
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -buildvcs=false -trimpath \
+  -ldflags='-s -w' -o bin/bpi-m4-spi-linux-arm64 ./cmd/bpi-m4-spi
+```
+
+The module uses the Go standard library only. Local checks need Go, Python 3
+and OpenSSL; OpenSSL independently constructs/checks vendor-format test inputs.
 
 ```sh
 make configure
 make build
 ```
 
-`make configure` registers this repository as the `bpi-m4-spi-tools` SCM package
-in [vorona/bpi-m4](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/).
-`make build` starts a native `fedora-45-aarch64` COPR build from committed Git.
-Push changes before building. The [SPEC](packaging/bpi-m4-spi-tools.spec) owns
-package definitions, build commands, installed files and checks.
-[.copr/Makefile](.copr/Makefile) creates the source RPM from this repository;
-it downloads no U-Boot or BSP archives.
+These commands register/build this repository's tools RPM in COPR, independently
+of the firmware repository. COPR builds committed Git, so changes must be pushed
+before a build. [The SPEC](packaging/bpi-m4-spi-tools.spec) builds and installs
+one executable at `/usr/bin/bpi-m4-spi`, with Go license notices and a checksum
+manifest. The firmware RPM's file contract remains unchanged.
 
-Local userspace development follows [hamsterd](https://github.com/BOPOHA/hamsterd)'s
-Go module, `cmd/` and static build pattern:
+[GitHub Actions](.github/workflows/checks.yml) tests pushes/PRs and publishes
+static Linux arm64/amd64 archives with checksums on `v*` tags. Release archives
+contain the executable and licenses; firmware is obtained separately. The
+tools 1.x RPMs use the old Go/Bash layout. Use tools 2.0 or later for the
+single Go executable.
+
+## Commands
+
+Run device access manually in the board administrator terminal. `1` and `2`
+mean the physically confirmed RAM size in GiB. Inspect the NOR mapping first.
 
 ```sh
-make tools
-make test
+bpi-m4-spi inspect
+bpi-m4-spi prepare 2 /var/tmp/spi-update
+bpi-m4-spi apply /var/tmp/spi-update/stage
 ```
 
-Use Go >= 1.26; Go 1.27.4 is verified. `CGO_ENABLED=0` and `GOTOOLCHAIN=local`
-produce a Linux binary using only the Go standard library, with no downloaded
-modules or OpenSSL/glibc runtime dependency. Go AES, SHA256 and CRC32 handle
-regular image files. The Bash command uses native `mtd_debug`/`flashcp -p` for
-MTD access and standard `rpm -V`/`sha256sum` for verification.
-Test dependencies are Go, Python 3, OpenSSL CLI, coreutils and diffutils;
-Python/OpenSSL are used for test fixtures and are not board runtime dependencies.
+For a complete prepare-and-apply operation:
 
-## Firmware interface
+```sh
+bpi-m4-spi flash 2 /var/tmp/spi-update
+```
 
-The tool uses the independently installed or unpacked `bpi-m4-spi` firmware
-files under `/usr/lib/bpi-m4/spi`, documented by
-[the firmware repository](https://github.com/BOPOHA/BPI-M4-SPI#firmware-files).
-Both 1 GiB and 2 GiB variants remain in that firmware RPM. Each RPM's
-`build-info` records its own repository/revision; the guide uses those fields
-for the pinned downloadable Bash command, including older reviewed RPMs.
+`update` is an alias for `flash`. These commands use a new private directory
+and verify two complete chip reads, the selected RAM's DDR record, FSBL,
+protected ranges, image headers and erase geometry. Only differing erase
+blocks are programmed. Each block is blank-checked after erase and verified
+after programming; complete 16 MiB readback is required afterwards. A target
+already installed is a no-op. A stale baseline stops before erase/write.
 
-Package names, command paths and the private stage format remain compatible
-with the previously tested RPMs. A stage contains complete 16 MiB
-`ORIGINAL.BIN`/`TARGET.BIN`, decimal erase offset/count in `SPAN`, RAM choice
-in `RAM`, and four standard checksums. The tool validates the actual header,
-DDR/FSBL, complete captures, protected ROM/parameters/factory data and measured
-erase geometry before preparing or applying a stage. Keep existing private
-backups and the qualified original UART recovery set.
+On a detected programming/readback failure the command attempts restoration
+and verifies the whole original image. Exit status `2` means restoration
+verified; `3` means restoration failed and recovery is required. SIGINT/SIGTERM
+are deferred during programming and restoration. No command reboots.
 
-## Checks and qualification
+Rollback from a retained update stage:
 
-`make test` runs Go vet and 13 image/update regressions: malformed inputs,
-DDR/FSBL mismatches, bounds/alignment, protected data, private recovery,
-extracted RPM preparation, no-op/stale baselines and simulated programming/
-readback/restoration failures. COPR runs these checks on the packaged static
-AArch64 binary. The firmware repository runs its own four board
-regressions and vendor-format comparisons.
+```sh
+bpi-m4-spi rollback /var/tmp/spi-update/stage /var/tmp/spi-rollback
+bpi-m4-spi apply /var/tmp/spi-rollback/stage
+```
 
-Native COPR [tools build 11408141](https://copr.fedorainfracloud.org/coprs/build/11408141)
-passed all 13 regressions, Go vet and static AArch64 checks from this repository.
-The source RPM is 44,505 bytes and contains no firmware/BSP source dependencies.
-The independent [firmware build 11408134](https://copr.fedorainfracloud.org/coprs/build/11408134)
-passed both variants and all board/vendor-format checks.
+Original restoration also works without an earlier update stage:
 
-The new tools RPM passed board compatibility tests with both current firmware
-variants and synthetic stages. On 2026-11-30 the user installed the current
-RPMs, prepared a fresh 2 GiB stage from matching complete NOR captures, and
-manually applied it through Linux MTD. The updater rewrote 72 differing 4 KiB
-blocks and verified all 16 MiB against the target. SD root, RW eMMC, four CPUs,
-Ethernet/SSH and restricted MTD permissions remained intact before reboot.
-Exact RPM URLs/hashes and hardware evidence are in [SPI-INSTALL.md](docs/SPI-INSTALL.md).
-The subsequent UART-observed cold boot into Media r14 passed, including the
-new firmware banner, two complete target-matching NOR captures, four CPUs,
-SD/eMMC RW, eMMC persistence and Ethernet/SSH. Server cold boot with this loader,
-1 GiB hardware, Ubuntu/Armbian 5.9, original restoration and physical failure
-recovery remain pending; HDMI/audio playback was not retested. These successful
-checks and simulated faults do not establish safe rollback in failure cases.
+```sh
+bpi-m4-spi --original /path/original.bin --original-sha256 TRUSTED_SHA256 \
+  restore-original 2 /var/tmp/spi-original
+```
 
-## Planned Go CLI
+The original can be a complete chip image, a raw boot region, or the BSP's
+recognized vendor `u-boot-bpi-m4.bin` component. The vendor component is packed
+with the installed DDR/FSBL records. ROM, parameters and factory data are
+preserved. See the guide for the pinned vendor URL/hash and the distinction
+between restoring a loader and reproducing a complete chip image.
 
-The next refactor will use one Go module with separate packages for SPI image
-handling and the Linux MTD/update workflow, exposing one `bpi-m4-spi` binary.
-Native MTD utilities can initially remain behind the MTD interface. Preserve
-the existing commands, firmware/stage formats, restricted permissions and
-recovery/fault tests before replacing the Bash command. This repository split
-retains the previously tested Go/Bash update logic unchanged.
+A trusted complete original image can be reused during installation:
 
-## Source and license
+```sh
+bpi-m4-spi --original /path/original-16MiB.bin --original-sha256 TRUSTED_SHA256 \
+  flash 2 /var/tmp/spi-update
+```
 
-The Go program, Bash command and tests were moved from
-[BPI-M4-SPI at 1428c95](https://github.com/BOPOHA/BPI-M4-SPI/tree/1428c95).
-Their GPL-2.0-or-later notices remain. See [LICENSE.md](LICENSE.md).
-The Go standard library's BSD-3-Clause license and PATENTS notice are included
-in the RPM. This repository ships no vendor firmware or custom MTD driver.
+When both chip reads exactly match that verified reference, no new chip backup
+is saved. `stage/ORIGINAL_REF` records its absolute path/hash; apply and rollback
+reverify the reference. Keep it available. Other chips get one private
+`ORIGINAL.BIN` backup. A loader-component hash cannot establish a whole-chip
+match.
+
+`prepare-files`, `rollback-files` and `restore-original-files` use two complete
+regular-file captures without privileges or MTD. The low-level image operations
+are available through `bpi-m4-spi image ...`.
+
+## Code and checks
+
+- `internal/image`: vendor format, image construction, protected ranges and recovery extraction.
+- `internal/board`: commands, firmware/stage verification, private files and UART instructions.
+- `internal/mtd`: Linux device selection, geometry/identity checks, locks and block programming.
+- `internal/update`: preflight, no-op detection, full verification and failed-update restoration.
+
+Tests exercise the real executable with independent OpenSSL fixtures, extracted
+RPM layouts, reference-based backup skipping, rollback and original-loader
+packing. Go fault tests cover stale/inconsistent reads, short PIO writes,
+erase/blank/program/readback failures, protected blocks and restoration.
+[Historical hardware evidence](docs/QUALIFICATION.md) qualifies the named 1.x
+artifacts. The new Go MTD backend needs manual read/write and cold-boot tests
+on the board; software tests do not establish those results.
+
+`make clean` removes generated `bin/`, `cache/`, `work/`, `out/` and test bytecode.
+Keep private original images and stages outside those directories.
+
+## License
+
+GPL-2.0-or-later; see [LICENSE.md](LICENSE.md). Go's BSD-3-Clause license and
+PATENTS notice accompany RPM/release binaries. Firmware provenance and retained
+vendor terms are documented in the separate firmware repository. Private chip
+captures are never included in release archives.

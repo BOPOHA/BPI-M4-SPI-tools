@@ -1,0 +1,64 @@
+name: Checks and releases
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make test tools
+      - name: Build portable release archives
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          CGO_ENABLED: '0'
+          GOTOOLCHAIN: local
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          for arch in arm64 amd64; do
+            bundle="bpi-m4-spi-linux-$arch"
+            mkdir -p "dist/$bundle"
+            GOOS=linux GOARCH="$arch" go build -buildvcs=false -trimpath \
+              -ldflags="-s -w -X main.version=$RELEASE_VERSION" \
+              -o "dist/$bundle/bpi-m4-spi" ./cmd/bpi-m4-spi
+            cp README.md LICENSE.md licenses/GPL-2.0.txt "dist/$bundle/"
+            cp "$(go env GOROOT)/LICENSE" "dist/$bundle/Go-LICENSE"
+            cp "$(go env GOROOT)/PATENTS" "dist/$bundle/Go-PATENTS"
+            tar -czf "dist/$bundle.tar.gz" -C dist "$bundle"
+          done
+          (cd dist; sha256sum *.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: dist
+      - name: Publish tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_VERSION" dist/*.tar.gz dist/SHA256SUMS \
+            --verify-tag --title "$RELEASE_VERSION" \
+            --notes 'Static Linux Go command. Firmware is supplied separately by BOPOHA/BPI-M4-SPI and the vorona/bpi-m4 COPR repository. See README.md for installation and manual board testing.'

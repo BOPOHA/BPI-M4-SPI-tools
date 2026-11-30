@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Prepare regular images only. Linux MTD operations belong to mtd-utils.
-package main
+// Image format and protected-range validation; no device access.
+package image
 
 import (
 	"bytes"
@@ -23,18 +23,117 @@ const (
 	trailer  = 520
 )
 
-var version = "dev"
+// Capacity is the supported whole-chip NOR size.
+const Capacity = capacity
+
+// Plan holds a complete, validated chip image and its changed erase span.
+type Plan struct {
+	Original, Target []byte
+	Start, Count     int
+}
+
+// Build validates matching captures and creates either an overlay of a raw boot
+// region or a full-image restoration. ROM, parameters, DDR, FSBL and factory
+// data are checked before an image can be returned.
+func Build(before, second, candidate, key []byte, erase int, overlay bool) (Plan, error) {
+	var plan Plan
+	if _, err := eraseSize(strconv.Itoa(erase)); err != nil {
+		return plan, err
+	}
+	if len(before) != capacity || !bytes.Equal(before, second) {
+		return plan, errors.New("complete chip captures differ or are incomplete")
+	}
+	old, err := decode(before, key)
+	if err != nil {
+		return plan, err
+	}
+	next, err := decode(candidate, key)
+	if err != nil {
+		return plan, err
+	}
+	if err := sameFirmware(before, old, candidate, next); err != nil {
+		return plan, err
+	}
+	target := bytes.Clone(candidate)
+	if overlay {
+		if len(candidate) != next.end {
+			return plan, errors.New("candidate/header size differs")
+		}
+		target = bytes.Clone(before)
+		copy(target[header:], candidate[header:])
+	}
+	start, count, err := bounds(before, target, erase)
+	if err != nil {
+		return plan, err
+	}
+	return Plan{bytes.Clone(before), target, start, count}, nil
+}
+
+// Validate checks a complete target against its original image.
+func Validate(before, target, key []byte, erase int) (Plan, error) {
+	return Build(before, before, target, key, erase, false)
+}
+
+// ReplaceLoader packs a verified vendor U-Boot component using the installed
+// DDR and FSBL records. The BSP's u-boot-bpi-m4.bin is a loader component, not
+// a raw whole-chip image or a self-flashing executable.
+func ReplaceLoader(before, second, loader, key []byte, erase int) (Plan, error) {
+	var plan Plan
+	if len(loader) <= trailer || len(loader) > 0xc0000 || len(loader) < 4 ||
+		binary.LittleEndian.Uint32(loader[:4]) != 0x1400000a ||
+		!bytes.Contains(loader, []byte("U-Boot 2015.07")) || !bytes.Contains(loader, []byte("rtkspi")) {
+		return plan, errors.New("unsupported original vendor loader")
+	}
+	p, err := decode(before, key)
+	if err != nil {
+		return plan, err
+	}
+	end := header + 96 + p.size[0] + len(loader) + p.size[2]
+	if end > factory || len(before) != capacity {
+		return plan, errors.New("vendor loader overlaps factory data")
+	}
+	region := make([]byte, end)
+	copy(region, before[:header])
+	plain := make([]byte, 96)
+	for i, n := range []int{p.size[0], len(loader), p.size[2]} {
+		binary.LittleEndian.PutUint32(plain[i*4:], uint32(n-trailer))
+	}
+	digest := sha256.Sum256(plain[:64])
+	copy(plain[64:], digest[:])
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return plan, err
+	}
+	for i := 0; i < 96; i += aes.BlockSize {
+		block.Encrypt(region[header+i:header+i+aes.BlockSize], plain[i:i+aes.BlockSize])
+	}
+	offset := header + 96
+	copy(region[offset:], before[p.hw:p.hw+p.size[0]])
+	offset += p.size[0]
+	copy(region[offset:], loader)
+	offset += len(loader)
+	copy(region[offset:], before[p.fsbl:p.fsbl+p.size[2]])
+	return Build(before, second, region, key, erase, true)
+}
+
+// Load rejects symlinks, devices, FIFOs and oversized inputs.
+func Load(path string, limit int) ([]byte, error) { return load(path, limit) }
+
+// SaveFiles writes new private files and persists them and their directory.
+func SaveFiles(path string, names []string, data [][]byte) error { return saveFiles(path, names, data) }
+
+// Execute provides the regular-file command interface for the single binary.
+func Execute(args []string, stdout io.Writer) (int, error) { return command(args, stdout) }
 
 type parts struct {
 	hw, ub, fsbl, end int
 	size              [3]int
 }
 
-func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
-
-func run(args []string, stdout, stderr io.Writer) int {
+// Run executes an image operation. It does not access MTD devices.
+func Run(args []string, stdout, stderr io.Writer, version string) int {
 	if len(args) == 1 && args[0] == "--version" {
-		fmt.Fprintf(stdout, "bpi-m4-spi-image %s\n", version)
+		fmt.Fprintf(stdout, "bpi-m4-spi image %s\n", version)
 		return 0
 	}
 	code, err := command(args, stdout)
@@ -52,7 +151,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 func load(path string, limit int) ([]byte, error) {
 	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
 	if err != nil {
-		return nil, fmt.Errorf("open input: %w", err)
+		return nil, fmt.Errorf("%s: open input: %w", path, err)
 	}
 	f := os.NewFile(uintptr(fd), path)
 	defer f.Close()
@@ -254,18 +353,8 @@ func command(args []string, stdout io.Writer) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	old, err := decode(before, key)
-	if err != nil {
-		return 0, err
-	}
-	if len(before) != capacity {
-		return 0, errors.New("expected a complete 16 MiB baseline")
-	}
 	target := other
 	if !check {
-		if !bytes.Equal(before, other) {
-			return 0, errors.New("complete chip captures differ")
-		}
 		limit := capacity
 		if prepare {
 			limit = factory
@@ -275,30 +364,21 @@ func command(args []string, stdout io.Writer) (int, error) {
 			return 0, err
 		}
 	}
-	next, err := decode(target, key)
-	if err != nil {
-		return 0, err
+	var plan Plan
+	if check {
+		plan, err = Validate(before, target, key, erase)
+	} else {
+		plan, err = Build(before, other, target, key, erase, prepare)
 	}
-	if err := sameFirmware(before, old, target, next); err != nil {
-		return 0, err
-	}
-	if prepare {
-		if len(target) != next.end {
-			return 0, errors.New("candidate/header size differs")
-		}
-		full := bytes.Clone(before)
-		copy(full[header:], target[header:])
-		target = full
-	}
-	start, count, err := bounds(before, target, erase)
 	if err != nil {
 		return 0, err
 	}
 	if !check {
-		if err := saveFiles(args[6], []string{"ORIGINAL.BIN", "TARGET.BIN"}, [][]byte{before, target}); err != nil {
+		if err := saveFiles(args[6], []string{"ORIGINAL.BIN", "TARGET.BIN"}, [][]byte{plan.Original, plan.Target}); err != nil {
 			return 0, err
 		}
 	}
+	start, count := plan.Start, plan.Count
 	_, err = fmt.Fprintf(stdout, "%d %d\n", start, count)
 	return 0, err
 }
