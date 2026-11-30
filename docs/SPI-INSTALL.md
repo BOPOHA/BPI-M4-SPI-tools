@@ -340,20 +340,20 @@ or ROM rescue route is required for that failure case.
 
 ## Qualification record
 
-Verified on 2026-11-30, before the repository separation:
+Verified on 2026-11-30. These latest RPMs build from separate repositories:
 
 | Package | Successful native COPR build | Source revision | RPM |
 | --- | --- | --- | --- |
-| Firmware, both RAM variants | [11408014](https://copr.fedorainfracloud.org/coprs/build/11408014) | `f3d560a1ae34` | `bpi-m4-spi-2027.01~rc3-4.gitf3d560a1ae34.fc45.aarch64` |
-| Independent Go tools | [11408029](https://copr.fedorainfracloud.org/coprs/build/11408029) | `6daa55d55f23` | `bpi-m4-spi-tools-1.0-3.git6daa55d55f23.fc45.aarch64` |
+| Firmware, both RAM variants | [11408089](https://copr.fedorainfracloud.org/coprs/build/11408089) | `BPI-M4-SPI` / `d7fa4704ed23` | `bpi-m4-spi-2027.01~rc3-5.gitd7fa4704ed23.fc45.aarch64` |
+| Independent Go tools | [11408090](https://copr.fedorainfracloud.org/coprs/build/11408090) | `BPI-M4-SPI-tools` / `ccc9110224b2` | `bpi-m4-spi-tools-1.0-4.gitccc9110224b2.fc45.aarch64` |
 
 Exact artifacts for the first-install commands above:
 
 ```sh
-firmware_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408014-bpi-m4-spi/bpi-m4-spi-2027.01~rc3-4.gitf3d560a1ae34.fc45.aarch64.rpm'
-firmware_sha256=47b635e7501dcdcc00574252925365b52b18ba3f2833d667fccc107ac12b8a6a
-tools_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408029-bpi-m4-spi-tools/bpi-m4-spi-tools-1.0-3.git6daa55d55f23.fc45.aarch64.rpm'
-tools_sha256=36b0550946fd484128f07ebb8fcee385ea0958dd37972ec78333a5f6ad19c381
+firmware_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408089-bpi-m4-spi/bpi-m4-spi-2027.01~rc3-5.gitd7fa4704ed23.fc45.aarch64.rpm'
+firmware_sha256=918a1f123b4e4965460a1214c2798748c4f991b45bf4d2c88c401e0a4025b743
+tools_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408090-bpi-m4-spi-tools/bpi-m4-spi-tools-1.0-4.gitccc9110224b2.fc45.aarch64.rpm'
+tools_sha256=652cae41cb97df340ab4e7fc503367481e1697855984e9448a22c5b9f6f33076
 ```
 
 Both downloaded RPM hashes, gzip payloads, unpacked firmware/tool manifests and
@@ -361,8 +361,14 @@ pinned curl entry point passed verification. Both firmware boot regions are
 539,152 bytes. The extracted 2 GiB image contains:
 
 ```text
-U-Boot 2027.01-rc3 (Nov 30 2026 - 00:49:05 +0000) BOPOHA/BPI-M4-SPI f3d560a1ae34 (COPR vorona/bpi-m4)
+U-Boot 2027.01-rc3 (Nov 30 2026 - 01:15:44 +0000) BOPOHA/BPI-M4-SPI d7fa4704ed23 (COPR vorona/bpi-m4)
 ```
+
+The tools source RPM is 43,614 bytes and contains only its SPEC, source archive
+and revision file. COPR clones `BOPOHA/BPI-M4-SPI-tools`; the firmware package
+still clones `BOPOHA/BPI-M4-SPI`. The Go program, Bash command and all 13 update
+tests moved byte-for-byte from the previously qualified revision `1428c95`.
+Only module/build identities, packaging and documentation changed.
 
 Local checks passed all 17 regressions and Go vet. COPR firmware checks passed
 both native variants, four board regressions, ELF/entry/mailbox/configuration,
@@ -373,7 +379,10 @@ regressions include bounds, protected data, private recovery extraction,
 no-op/stale-baseline behavior, simulated programming/readback faults and
 restoration through the actual Bash loop with fake native utilities.
 
-On the development board's r14 kernel, the unpacked Go binary ran without
+Before the repository split, on the development board's r14 kernel, the tools
+RPM `1.0-3.git6daa55d55f23.fc45` and firmware RPM
+`2027.01~rc3-4.gitf3d560a1ae34.fc45` passed the following tests.
+The unpacked Go binary ran without
 installation or shared libraries. With synthetic complete images derived
 from each actual COPR firmware variant, preparation and `check` passed for
 both RAM variants with the expected `196608 8192` erase span. Outputs were
@@ -382,7 +391,7 @@ references: 1 GiB `5f0cd5d026db46ac09c26ae4d56c844413da7311419d60e546c2b09b48796
 `8f7141fb`; 2 GiB `0cf6b6f26d25c34817c8f4fabf66c5f4a3ddb56f306c7a6d34361d5bef89d987` /
 `add54c7c`. Actual 1 GiB/2 GiB DDR mixing was rejected before output.
 These were regular-file tests; they did not read or program physical NOR.
-The user then installed both exact RPMs with native `mtd-utils` 2.3.1 and
+The user then installed those predecessor RPMs with native `mtd-utils` 2.3.1 and
 `diffutils` 3.12. Independent SSH inspection confirmed those versions,
 clean `rpm -V`, the r14 NOR mapping, SD root and RW eMMC mount.
 
@@ -398,6 +407,15 @@ ROM/parameters and factory data are preserved by preparation; physical NOR
 was not erased/programmed and the board was not rebooted.
 The current modern loader contains no recognized original vendor RAM writer,
 so the user must retain the previously qualified private UART recovery set.
+
+After the split, tools RPM `1.0-4.gitccc9110224b2.fc45` also passed board
+compatibility tests with the predecessor firmware RPM. The new Go binary
+accepted the existing 1 GiB and 2 GiB synthetic stages. The complete Bash
+`prepare-files` workflow passed for both variants, produced byte-identical
+targets, and verified stage/recovery checksums. This used only public firmware
+and synthetic regular files as the unprivileged user, with no physical NOR
+access or package installation. SD root, RW eMMC and the public NOR mapping
+remained unchanged. The new firmware RPM's hardware flashing is pending.
 
 Remaining hardware work: first-install execution on Ubuntu/Armbian 5.9; Linux
 erase/program correctness, timeouts/error reporting, full-chip target readback;

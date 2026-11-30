@@ -69,12 +69,29 @@ readback/restoration failures. COPR runs these checks on the packaged static
 AArch64 binary. The firmware repository runs its own four board regressions
 and vendor-format comparisons.
 
-The predecessor RPM passed native COPR and board Go file tests; installed
-Fedora preparation passed two matching complete NOR reads and created a
-validated private target. The repository migration build and artifact results
-are recorded in [SPI-INSTALL.md](docs/SPI-INSTALL.md). Ubuntu/Armbian 5.9
-execution, physical erase/program, restoration, cold boots and failure recovery
-remain pending. Readback or simulated faults do not qualify safe flashing.
+Native COPR [tools build 11408090](https://copr.fedorainfracloud.org/coprs/build/11408090)
+passed all 13 regressions, Go vet and static AArch64 checks from this repository.
+The source RPM is 43,614 bytes and contains no firmware/BSP source dependencies.
+The independent [firmware build 11408089](https://copr.fedorainfracloud.org/coprs/build/11408089)
+passed both variants and all board/vendor-format checks.
+
+The new tools RPM passed board compatibility tests with both predecessor
+firmware variants and existing synthetic stages, including the full Bash
+`prepare-files` workflow. Earlier installed Fedora preparation passed two
+matching complete NOR reads and created a validated private target. Exact
+RPM URLs/hashes and hardware evidence are in [SPI-INSTALL.md](docs/SPI-INSTALL.md).
+Ubuntu/Armbian 5.9 execution, physical erase/program, restoration, cold boots
+and failure recovery remain pending. Readback or simulated faults do not
+qualify safe flashing.
+
+## Planned Go CLI
+
+The next refactor will use one Go module with separate packages for SPI image
+handling and the Linux MTD/update workflow, exposing one `bpi-m4-spi` binary.
+Native MTD utilities can initially remain behind the MTD interface. Preserve
+the existing commands, firmware/stage formats, restricted permissions and
+recovery/fault tests before replacing the Bash command. This repository split
+retains the previously qualified Go/Bash update logic unchanged.
 
 ## Source and license
 
