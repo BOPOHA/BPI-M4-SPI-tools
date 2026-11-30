@@ -8,16 +8,6 @@ runs privileged commands manually in the board administrator terminal.
 
 ## Obtain the executable and firmware
 
-For a local source build, run `make test tools`. Cross-build the board executable:
-
-```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -buildvcs=false -trimpath \
-  -ldflags='-s -w' -o bin/bpi-m4-spi-linux-arm64 ./cmd/bpi-m4-spi
-```
-
-Transfer it to the board as `/var/tmp/bpi-m4-spi` and make it executable.
-Tagged GitHub releases provide equivalent archives and `SHA256SUMS`.
-
 Fedora can install both RPMs from COPR:
 
 ```sh
@@ -29,18 +19,16 @@ Tools 1.x builds contain the old Bash command. Tools 2.0 or later contains
 the new executable. Check `bpi-m4-spi --version` after installation; `inspect`
 is supported by the Go command.
 
-Ubuntu/Armbian can extract the firmware RPM without installing Fedora libraries.
-A pinned firmware build compatible with this tool is:
+For Ubuntu/Armbian running on the old vendor SPI, follow the
+[copy-paste first-install guide](ARMBIAN.md). It pins and hash-checks **both**
+the tools 2.0 RPM and compatible firmware RPM, extracts them into one private
+root with `bsdtar`, and covers old-kernel MTD inspection, prepare/apply, exact
+original rollback and the modern SD boot transition. No local build or RPM
+installation is required; extraction preserves the binary's executable mode.
 
-```sh
-curl -fL 'https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408134-bpi-m4-spi/bpi-m4-spi-2027.01~rc3-8.git93a920c2ec8f.fc45.aarch64.rpm' \
-  -o bpi-m4-spi.rpm
-printf '%s  bpi-m4-spi.rpm\n' \
-  54a1bf5b047d62beb82a9bcc7b2e6155b331ead82b58ddbd9949c789a656b27d \
-  | sha256sum --check --strict
-mkdir -m 0700 user-spi
-bsdtar -xf bpi-m4-spi.rpm -C user-spi
-```
+The commands below use Fedora's installed `bpi-m4-spi`. On Armbian, use the
+dedicated guide's `"$spi_tool"` path to the extracted binary and its explicitly
+confirmed MTD node; no executable needs to be copied to `/var/tmp`.
 
 The extraction utility is needed only to unpack the RPM. Run the static
 executable with `--root /absolute/path/user-spi`, or place it in that root's
@@ -63,7 +51,7 @@ Run manually:
 ```sh
 uname -a
 cat /proc/mtd
-/var/tmp/bpi-m4-spi inspect
+bpi-m4-spi inspect
 ```
 
 Default discovery requires the unique `bpi-m4-boot-nor` on
@@ -75,7 +63,7 @@ Older inspected drivers may have another name and no JEDEC attribute. Select
 the confirmed **whole-chip** node explicitly:
 
 ```sh
-/var/tmp/bpi-m4-spi inspect /dev/mtdN
+bpi-m4-spi inspect /dev/mtdN
 ```
 
 Never select a partition, NAND, `/dev/mtdblock*` or `/dev/mmcblk*`. Both sysfs
@@ -88,17 +76,17 @@ Use persistent SD storage and a new private directory with at least 128 MiB
 free. The following prepares and applies one update:
 
 ```sh
-/var/tmp/bpi-m4-spi flash 2 /var/tmp/spi-go-update
+bpi-m4-spi flash 2 /var/tmp/spi-go-update
 ```
 
 Supply the inspected `/dev/mtdN` as the last argument when needed. Use `1` on
 a confirmed 1 GiB board. For a review point before programming:
 
 ```sh
-/var/tmp/bpi-m4-spi prepare 2 /var/tmp/spi-go-update
+bpi-m4-spi prepare 2 /var/tmp/spi-go-update
 cat /var/tmp/spi-go-update/discovery.txt
 cat /var/tmp/spi-go-update/stage/SPAN
-/var/tmp/bpi-m4-spi apply /var/tmp/spi-go-update/stage
+bpi-m4-spi apply /var/tmp/spi-go-update/stage
 ```
 
 Two complete reads must agree. The selected firmware's encrypted header,
@@ -129,7 +117,7 @@ crash cannot be made atomic by this procedure.
 Supply both the original image bytes and their trusted complete-image hash:
 
 ```sh
-/var/tmp/bpi-m4-spi --original /path/original-16MiB.bin \
+bpi-m4-spi --original /path/original-16MiB.bin \
   --original-sha256 TRUSTED_FULL_CHIP_SHA256 \
   flash 2 /var/tmp/spi-go-update
 ```
@@ -157,14 +145,14 @@ component cannot establish that the remaining chip bytes/factory data match.
 With an earlier stage, first prepare rollback from fresh chip reads:
 
 ```sh
-/var/tmp/bpi-m4-spi rollback /var/tmp/spi-go-update/stage /var/tmp/spi-go-rollback
-/var/tmp/bpi-m4-spi apply /var/tmp/spi-go-rollback/stage
+bpi-m4-spi rollback /var/tmp/spi-go-update/stage /var/tmp/spi-go-rollback
+bpi-m4-spi apply /var/tmp/spi-go-rollback/stage
 ```
 
 Without a stage, restore an independently retained, hash-verified original:
 
 ```sh
-/var/tmp/bpi-m4-spi --original /path/original-16MiB.bin \
+bpi-m4-spi --original /path/original-16MiB.bin \
   --original-sha256 TRUSTED_FULL_CHIP_SHA256 \
   restore-original 2 /var/tmp/spi-go-original
 ```

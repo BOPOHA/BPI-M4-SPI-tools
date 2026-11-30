@@ -1,5 +1,13 @@
 # SPI terminal demo
 
+[armbian-update.svg](armbian-update.svg) illustrates first installation from
+aarch64 Armbian booted by the original vendor SPI: download and extract both
+COPR RPMs, confirm the old kernel's whole-chip MTD, prepare a full original
+backup, apply, verify and optionally roll back. See the
+[copyable transcript](armbian-update.txt) and [Armbian guide](../ARMBIAN.md).
+This sequence is illustrative; no Armbian hardware write or cold boot is
+claimed. The guide covers the UART route and the SD boot transition.
+
 [spi-flash.svg](spi-flash.svg) illustrates downloading and verifying the pinned
 public vendor loader, restoring it, flashing our 2 GiB firmware, and optional
 rollback. [spi-flash.txt](spi-flash.txt) contains the copyable commands and
@@ -15,6 +23,7 @@ Regenerate the SVG after editing the transcript:
 
 ```sh
 python3 docs/demo/render-svg.py
+python3 docs/demo/render-svg.py armbian-update
 ```
 
 The renderer uses Python's standard library and executes no transcript

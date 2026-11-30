@@ -16,6 +16,23 @@ is still required; the executable does not provide a kernel controller driver.
 
 See [installation, original restoration and manual board testing](docs/SPI-INSTALL.md).
 
+## First update from Armbian with the old SPI
+
+Follow [the Armbian first-install guide](docs/ARMBIAN.md) for copy-paste
+commands to download and verify both COPR RPMs, extract the static binary and
+firmware together, identify the old kernel's whole-chip MTD, prepare a full
+original backup, apply, verify and roll back. No build or Fedora package
+installation is needed. The installed original is read from the chip; you
+do not need to download or restore a vendor loader first.
+
+![Armbian: extract COPR packages, inspect the original SPI, prepare, flash and roll back](docs/demo/armbian-update.svg)
+
+[Copyable transcript](docs/demo/armbian-update.txt). This illustrative
+walkthrough requires a working whole-chip NOR MTD driver in the running
+Armbian kernel. The guide also covers the UART route when it is unavailable.
+Before the first modern boot, use a compatible extlinux SD image: flashing
+SPI does not convert the legacy Armbian SD layout.
+
 ## Board test: get the original loader, restore it, flash ours
 
 ![Animated terminal walkthrough: download and verify the original vendor loader, restore it, flash our SPI and roll back](docs/demo/spi-flash.svg)
