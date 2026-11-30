@@ -107,4 +107,3 @@ Complete 16777216-byte target verified. No reboot performed.
 # SPI flashing does not install a kernel or convert Armbian's boot layout.
 # Missing old-kernel MTD requires the UART route documented in ARMBIAN.md.
 # This walkthrough does not claim an Armbian hardware write or cold-boot test.
-

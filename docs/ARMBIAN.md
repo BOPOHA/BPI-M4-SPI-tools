@@ -237,4 +237,3 @@ after full verification.
 This guide describes the first-install procedure. The native Go backend's
 Armbian 4.9/5.9 write and cold-boot results are not yet recorded; see
 [qualification](SPI-INSTALL.md#qualification).
-
