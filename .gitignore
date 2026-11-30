@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 /.idea/
+/cache/
+/work/
+/out/
+/user-*/

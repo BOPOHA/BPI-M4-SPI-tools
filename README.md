@@ -10,6 +10,10 @@ Installing either package only places files on disk.
 uses directly downloaded/unpacked COPR RPMs or Fedora DNF. Preparation performs
 no erase/program or reboot; the user performs privileged operations manually.
 
+`make clean` removes the generated Go `bin/`, any `cache/`, `work/`, `out/`
+and Python bytecode caches in `tests/`. Personal configuration and local
+settings are preserved.
+
 ## Build
 
 The user needs Git, Make and an already configured `copr-cli`:
