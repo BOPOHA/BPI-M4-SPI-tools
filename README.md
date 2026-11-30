@@ -76,13 +76,15 @@ The independent [firmware build 11408134](https://copr.fedorainfracloud.org/copr
 passed both variants and all board/vendor-format checks.
 
 The new tools RPM passed board compatibility tests with both current firmware
-variants and synthetic stages. Earlier tools also passed the full Bash
-`prepare-files` workflow against predecessor firmware. Earlier installed Fedora preparation passed two
-matching complete NOR reads and created a validated private target. Exact
-RPM URLs/hashes and hardware evidence are in [SPI-INSTALL.md](docs/SPI-INSTALL.md).
-Ubuntu/Armbian 5.9 execution, physical erase/program, restoration, cold boots
-and failure recovery remain pending. Readback or simulated faults do not
-qualify safe flashing.
+variants and synthetic stages. On 2026-11-30 the user installed the current
+RPMs, prepared a fresh 2 GiB stage from matching complete NOR captures, and
+manually applied it through Linux MTD. The updater rewrote 72 differing 4 KiB
+blocks and verified all 16 MiB against the target. SD root, RW eMMC, four CPUs,
+Ethernet/SSH and restricted MTD permissions remained intact before reboot.
+Exact RPM URLs/hashes and hardware evidence are in [SPI-INSTALL.md](docs/SPI-INSTALL.md).
+Cold boot, Ubuntu/Armbian 5.9 execution, original restoration and physical
+failure recovery remain pending. This successful write/readback and simulated
+fault tests do not establish safe flashing or rollback in failure cases.
 
 ## Planned Go CLI
 

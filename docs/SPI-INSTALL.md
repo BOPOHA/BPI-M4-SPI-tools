@@ -135,8 +135,9 @@ Private captures remain on the board at `/var/tmp/bpi-m4-nor-user-r14`.
 The [kernel hardware report](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/SPI-NOR.md)
 contains the controller audit and boot evidence. The subsequent reboot also
 preserved SD root, Ethernet, four CPUs, Media reservations and eMMC RW mount.
-HDMI/audio were not requalified. Matching reads establish read support only;
-Linux erase/program and rollback remain unqualified.
+HDMI/audio were not requalified. Matching reads establish read support only.
+The later successful manual Linux update is recorded below; rollback remains
+unqualified.
 
 ## Prepare without writing NOR
 
@@ -420,7 +421,7 @@ accepted the existing 1 GiB and 2 GiB synthetic stages. The complete Bash
 targets, and verified stage/recovery checksums. This used only public firmware
 and synthetic regular files as the unprivileged user, with no physical NOR
 access or package installation. SD root, RW eMMC and the public NOR mapping
-remained unchanged. The new firmware RPM's hardware flashing is pending.
+remained unchanged. These compatibility checks preceded the manual update below.
 
 The current tools build 11408141 and firmware build 11408134 also passed
 unprivileged compatibility tests on the board. The actual static AArch64
@@ -430,12 +431,45 @@ with the same target hashes as the host: 1 GiB
 2 GiB `8755abe80421304f4b235adaf67a6a0c418936c0d15ffddecaff451097ee15f0`.
 Each output was 16,777,216 bytes, mode 0600; the synthetic erase span was
 `196608 315392`. RPM hashes and the firmware manifest matched on the board.
-These checks used regular files only, with no MTD access or package installation;
-the actual board's flash stage must still come from fresh complete captures.
+These checks used regular files only, with no MTD access or package installation.
 
-Remaining hardware work: first-install execution on Ubuntu/Armbian 5.9; Linux
-erase/program correctness, timeouts/error reporting, full-chip target readback;
-manual original restoration/readback; new-loader and original-loader cold boots;
-new banner on UART; Server/Media, SD/eMMC and networking regressions. Fault-test
-simulations are software evidence, not hardware failure-recovery qualification.
-Report exact RPM/COPR/source identities and public logs, keeping captures private.
+### Manual Linux update of the current 2 GiB firmware
+
+The user installed both exact current RPMs and verified them with `rpm -V`.
+Fresh preparation at `/var/tmp/user-spi-update-11408134` took two complete
+16,777,216-byte captures and validated DDR/FSBL and protected data. Original
+and target images were verified on another device. The existing private UART
+recovery bundle verified, and the user confirmed a connected UART before apply.
+
+| Complete image | SHA256 |
+| --- | --- |
+| Original | `f7ae1a4130351fa77f7828e65b549370ef221135a59a8153ef130429da8ba651` |
+| Target | `4a1b373eba4051767e9446e6494814bbbd558bcaa5aeb3012f1386fd5fb51dc8` |
+
+The user manually ran `apply-latest` from the board administrator terminal on
+Media r14 boot `896b5c56-8ea9-4cb3-bd6e-cbdee6a66afb`. Two complete preflight
+reads matched the original. `flashcp -p -v` scanned all 4,096 blocks and reported
+72 differing 4 KiB blocks (294,912 bytes). The bounding erase span was
+`196608 315392`, or 77 blocks from `0x30000` to `0x7d000`; it is not the number
+of blocks actually rewritten. Complete 16 MiB target readback passed byte for
+byte. Apply and logging both returned zero, from 02:12:37Z to 02:17:02Z on
+2026-11-30 (4 minutes 25 seconds). No reboot was performed by apply.
+
+Immediately afterwards, unprivileged inspection confirmed the same SD root,
+RW eMMC, four CPUs, Ethernet/SSH and root:root 0600 MTD permissions. The existing
+32 MiB eMMC persistence file retained SHA256
+`40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702`.
+The [kernel hardware record](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/hardware/spi-nor-r14-linux-update-2026-11-30.txt)
+contains public metadata only; all captures, stages and recovery binaries remain
+private. New-loader cold boot, its UART banner and post-power-cycle target
+captures remain pending.
+
+This demonstrates one successful physical Linux erase/program/full-readback
+path on the development board. Remaining hardware work: first-install execution
+on Ubuntu/Armbian 5.9; explicit erase/page-boundary and protection tests; physical
+timeouts/error reporting; manual original restoration/readback; new-loader and
+original-loader cold boots; new banner on UART; post-boot Server/Media, SD/eMMC
+and networking checks. HDMI/audio, 1 GiB hardware and interrupted-write recovery
+are unqualified. Fault-test simulations are software evidence, not hardware
+failure-recovery qualification. Report exact RPM/COPR/source identities and
+public logs, keeping captures private.
