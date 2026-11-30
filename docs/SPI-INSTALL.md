@@ -282,8 +282,9 @@ vendor image in this route.
 
 Earlier manual UART updates and cold boots succeeded on the 2 GiB development
 board; they qualify those historical artifacts, not this RPM or the Linux
-updater. The [pinned UART procedure and evidence](https://github.com/BOPOHA/BPI-M4-fc/blob/ab5375ceb78cdb83a8fc3d87257f866a81a5d35d/docs/SPI-UPDATE.md)
-remain available. Do not replace an actual captured writer with an SDK build.
+updater. Keep the user's private UART logs and verified recovery files.
+Use this guide and the fresh stage's generated instructions for current
+packages. Do not replace an actual captured writer with an SDK build.
 
 Preparation extracts a recognized original `U-Boot 2015.07`/`rtkspi` component
 when available and patches the 76-byte RAM handoff to its exact length.
@@ -423,4 +424,3 @@ manual original restoration/readback; new-loader and original-loader cold boots;
 new banner on UART; Server/Media, SD/eMMC and networking regressions. Fault-test
 simulations are software evidence, not hardware failure-recovery qualification.
 Report exact RPM/COPR/source identities and public logs, keeping captures private.
-Historical build results are retained in [the previous validation record](https://github.com/BOPOHA/BPI-M4-SPI/blob/f5af217/docs/validation.json).

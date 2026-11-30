@@ -53,7 +53,7 @@ Both 1 GiB and 2 GiB variants remain in that firmware RPM. Each RPM's
 for the pinned downloadable Bash command, including older reviewed RPMs.
 
 Package names, command paths and the private stage format remain compatible
-with the previously qualified RPMs. A stage contains complete 16 MiB
+with the previously tested RPMs. A stage contains complete 16 MiB
 `ORIGINAL.BIN`/`TARGET.BIN`, decimal erase offset/count in `SPAN`, RAM choice
 in `RAM`, and four standard checksums. The tool validates the actual header,
 DDR/FSBL, complete captures, protected ROM/parameters/factory data and measured
@@ -66,8 +66,8 @@ backups and the qualified original UART recovery set.
 DDR/FSBL mismatches, bounds/alignment, protected data, private recovery,
 extracted RPM preparation, no-op/stale baselines and simulated programming/
 readback/restoration failures. COPR runs these checks on the packaged static
-AArch64 binary. The firmware repository runs its own four board regressions
-and vendor-format comparisons.
+AArch64 binary. The firmware repository runs its own four board
+regressions and vendor-format comparisons.
 
 Native COPR [tools build 11408090](https://copr.fedorainfracloud.org/coprs/build/11408090)
 passed all 13 regressions, Go vet and static AArch64 checks from this repository.
@@ -91,7 +91,7 @@ handling and the Linux MTD/update workflow, exposing one `bpi-m4-spi` binary.
 Native MTD utilities can initially remain behind the MTD interface. Preserve
 the existing commands, firmware/stage formats, restricted permissions and
 recovery/fault tests before replacing the Bash command. This repository split
-retains the previously qualified Go/Bash update logic unchanged.
+retains the previously tested Go/Bash update logic unchanged.
 
 ## Source and license
 

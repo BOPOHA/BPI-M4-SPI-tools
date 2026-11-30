@@ -7,7 +7,7 @@ Name: bpi-m4-spi-tools
 Version: 1.0
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 4.git%{source_revision}%{?dist}
+Release: 5.git%{source_revision}%{?dist}
 Summary: Private NOR image preparation and explicit BPI-M4 MTD updates
 License: GPL-2.0-or-later AND BSD-3-Clause
 URL: https://github.com/BOPOHA/BPI-M4-SPI-tools
@@ -81,6 +81,9 @@ printf 'PASS: static Go binary; vet; 13 image/update regressions; no firmware bu
 %dir %{_localstatedir}/lib/bpi-m4-spi
 
 %changelog
+* Mon Nov 30 2026 user <user@localhost> - 1.0-5
+- Remove development repository references from installed documentation.
+
 * Mon Nov 30 2026 user <user@localhost> - 1.0-4
 - Move portable tools into the independent BPI-M4-SPI-tools Git repository.
 
