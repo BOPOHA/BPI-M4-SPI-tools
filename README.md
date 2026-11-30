@@ -82,9 +82,12 @@ manually applied it through Linux MTD. The updater rewrote 72 differing 4 KiB
 blocks and verified all 16 MiB against the target. SD root, RW eMMC, four CPUs,
 Ethernet/SSH and restricted MTD permissions remained intact before reboot.
 Exact RPM URLs/hashes and hardware evidence are in [SPI-INSTALL.md](docs/SPI-INSTALL.md).
-Cold boot, Ubuntu/Armbian 5.9 execution, original restoration and physical
-failure recovery remain pending. This successful write/readback and simulated
-fault tests do not establish safe flashing or rollback in failure cases.
+The subsequent UART-observed cold boot into Media r14 passed, including the
+new firmware banner, two complete target-matching NOR captures, four CPUs,
+SD/eMMC RW, eMMC persistence and Ethernet/SSH. Server cold boot with this loader,
+1 GiB hardware, Ubuntu/Armbian 5.9, original restoration and physical failure
+recovery remain pending; HDMI/audio playback was not retested. These successful
+checks and simulated faults do not establish safe rollback in failure cases.
 
 ## Planned Go CLI
 

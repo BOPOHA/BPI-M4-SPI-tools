@@ -461,15 +461,44 @@ RW eMMC, four CPUs, Ethernet/SSH and root:root 0600 MTD permissions. The existin
 `40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702`.
 The [kernel hardware record](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/hardware/spi-nor-r14-linux-update-2026-11-30.txt)
 contains public metadata only; all captures, stages and recovery binaries remain
-private. New-loader cold boot, its UART banner and post-power-cycle target
-captures remain pending.
+private.
+
+### Post-update UART cold boot and NOR persistence
+
+The user then performed the requested power cycle with UART connected. The
+UART log shows the exact banner quoted above, 2 GiB DRAM, and the modern
+read-only SD loader selecting Media r14 from `/boot/extlinux/extlinux.conf`.
+It loads that release's Image and initramfs from SD. Following manual DNF
+cleanup, the six menu entries match the remaining three Media kernels
+(r12/r13/r14) and three Server kernels (r9/r13/r14). Kernel package removal
+regenerates this menu; it does not rewrite SPI firmware.
+
+The manual post-cold-boot check completed on new boot
+`50524310-4a79-4c65-aaa6-961d768657e2`. Both complete NOR captures contained
+16,777,216 bytes and matched target SHA256
+`4a1b373eba4051767e9446e6494814bbbd558bcaa5aeb3012f1386fd5fb51dc8`,
+taking 21.2762 and 22.7023 seconds. The same whole-chip character mapping,
+JEDEC ID, 4 KiB erase geometry and root:root 0600 permissions persisted. Media
+r14, four CPUs, SD root and eMMC RW, the original eMMC persistence hash,
+Ethernet/SSH and clean `rpm -V` checks all passed. The selected boot log confirms
+four CPUs entering at EL2, Media reserved memory, SFC geometry and eMMC RW.
+The same kernel hardware record includes this public post-boot evidence.
+The captures remain private under `/var/tmp/bpi-m4-nor-post-spi-11408134`.
+
+The UART `read-only SD` label describes only U-Boot's SD driver; Linux mounts
+SD/eMMC RW independently. `Loading Environment from nowhere` is intentional:
+U-Boot uses compiled defaults and does not write a persistent SPI environment.
+Linux's approximately 1.7 GiB usable RAM is consistent with 2 GiB hardware and
+the Media/firmware reserved regions. HDMI/audio playback was not retested;
+Wi-Fi/Bluetooth firmware files are missing on this image, so these checks
+establish wired Ethernet connectivity only.
 
 This demonstrates one successful physical Linux erase/program/full-readback
-path on the development board. Remaining hardware work: first-install execution
-on Ubuntu/Armbian 5.9; explicit erase/page-boundary and protection tests; physical
-timeouts/error reporting; manual original restoration/readback; new-loader and
-original-loader cold boots; new banner on UART; post-boot Server/Media, SD/eMMC
-and networking checks. HDMI/audio, 1 GiB hardware and interrupted-write recovery
-are unqualified. Fault-test simulations are software evidence, not hardware
-failure-recovery qualification. Report exact RPM/COPR/source identities and
-public logs, keeping captures private.
+path and Media cold boot on the 2 GiB development board. Remaining hardware
+work: first-install execution on Ubuntu/Armbian 5.9; explicit erase/page-boundary
+and protection tests; physical timeouts/error reporting; manual original
+restoration/readback and original-loader boot; Server cold boot with the new
+loader; HDMI/audio, wireless and 1 GiB hardware; interrupted-write recovery.
+Fault-test simulations are software evidence, not hardware failure-recovery
+qualification. Report exact RPM/COPR/source identities and public logs, keeping
+captures private.
