@@ -345,16 +345,16 @@ Verified on 2026-11-30. These latest RPMs build from separate repositories:
 
 | Package | Successful native COPR build | Source revision | RPM |
 | --- | --- | --- | --- |
-| Firmware, both RAM variants | [11408089](https://copr.fedorainfracloud.org/coprs/build/11408089) | `BPI-M4-SPI` / `d7fa4704ed23` | `bpi-m4-spi-2027.01~rc3-5.gitd7fa4704ed23.fc45.aarch64` |
-| Independent Go tools | [11408090](https://copr.fedorainfracloud.org/coprs/build/11408090) | `BPI-M4-SPI-tools` / `ccc9110224b2` | `bpi-m4-spi-tools-1.0-4.gitccc9110224b2.fc45.aarch64` |
+| Firmware, both RAM variants | [11408134](https://copr.fedorainfracloud.org/coprs/build/11408134) | `BPI-M4-SPI` / `93a920c2ec8f` | `bpi-m4-spi-2027.01~rc3-8.git93a920c2ec8f.fc45.aarch64` |
+| Independent Go tools | [11408141](https://copr.fedorainfracloud.org/coprs/build/11408141) | `BPI-M4-SPI-tools` / `a613001a66b3` | `bpi-m4-spi-tools-1.0-5.gita613001a66b3.fc45.aarch64` |
 
 Exact artifacts for the first-install commands above:
 
 ```sh
-firmware_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408089-bpi-m4-spi/bpi-m4-spi-2027.01~rc3-5.gitd7fa4704ed23.fc45.aarch64.rpm'
-firmware_sha256=918a1f123b4e4965460a1214c2798748c4f991b45bf4d2c88c401e0a4025b743
-tools_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408090-bpi-m4-spi-tools/bpi-m4-spi-tools-1.0-4.gitccc9110224b2.fc45.aarch64.rpm'
-tools_sha256=652cae41cb97df340ab4e7fc503367481e1697855984e9448a22c5b9f6f33076
+firmware_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408134-bpi-m4-spi/bpi-m4-spi-2027.01~rc3-8.git93a920c2ec8f.fc45.aarch64.rpm'
+firmware_sha256=54a1bf5b047d62beb82a9bcc7b2e6155b331ead82b58ddbd9949c789a656b27d
+tools_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408141-bpi-m4-spi-tools/bpi-m4-spi-tools-1.0-5.gita613001a66b3.fc45.aarch64.rpm'
+tools_sha256=cab905927bca3cfd7fb272d26055d01058b0fd07154c1c263a14d88b210e7189
 ```
 
 Both downloaded RPM hashes, gzip payloads, unpacked firmware/tool manifests and
@@ -362,14 +362,18 @@ pinned curl entry point passed verification. Both firmware boot regions are
 539,152 bytes. The extracted 2 GiB image contains:
 
 ```text
-U-Boot 2027.01-rc3 (Nov 30 2026 - 01:15:44 +0000) BOPOHA/BPI-M4-SPI d7fa4704ed23 (COPR vorona/bpi-m4)
+U-Boot 2027.01-rc3 (Nov 30 2026 - 01:43:28 +0000) BOPOHA/BPI-M4-SPI 93a920c2ec8f (COPR vorona/bpi-m4)
 ```
 
-The tools source RPM is 43,614 bytes and contains only its SPEC, source archive
+The tools source RPM is 44,505 bytes and contains only its SPEC, source archive
 and revision file. COPR clones `BOPOHA/BPI-M4-SPI-tools`; the firmware package
 still clones `BOPOHA/BPI-M4-SPI`. The Go program, Bash command and all 13 update
 tests moved byte-for-byte from the previously qualified revision `1428c95`.
-Only module/build identities, packaging and documentation changed.
+Only module/build identities, packaging and documentation changed. The
+firmware target uses BPI-M4 board/DT/driver identifiers and packages its
+upstream library license texts and original component notices. Vendor ROM/FSBL
+redistribution terms remain unresolved; see the firmware repository's
+[license record](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/PROVENANCE.md).
 
 Local checks passed all 17 regressions and Go vet. COPR firmware checks passed
 both native variants, four board regressions, ELF/entry/mailbox/configuration,
@@ -417,6 +421,17 @@ targets, and verified stage/recovery checksums. This used only public firmware
 and synthetic regular files as the unprivileged user, with no physical NOR
 access or package installation. SD root, RW eMMC and the public NOR mapping
 remained unchanged. The new firmware RPM's hardware flashing is pending.
+
+The current tools build 11408141 and firmware build 11408134 also passed
+unprivileged compatibility tests on the board. The actual static AArch64
+binary prepared and checked both variants against complete synthetic images,
+with the same target hashes as the host: 1 GiB
+`301b222f549b981bbabf7f267c5acfa0fe3c1a1424051f51af2d6debe6d3f5f0`;
+2 GiB `8755abe80421304f4b235adaf67a6a0c418936c0d15ffddecaff451097ee15f0`.
+Each output was 16,777,216 bytes, mode 0600; the synthetic erase span was
+`196608 315392`. RPM hashes and the firmware manifest matched on the board.
+These checks used regular files only, with no MTD access or package installation;
+the actual board's flash stage must still come from fresh complete captures.
 
 Remaining hardware work: first-install execution on Ubuntu/Armbian 5.9; Linux
 erase/program correctness, timeouts/error reporting, full-chip target readback;

@@ -69,15 +69,15 @@ readback/restoration failures. COPR runs these checks on the packaged static
 AArch64 binary. The firmware repository runs its own four board
 regressions and vendor-format comparisons.
 
-Native COPR [tools build 11408090](https://copr.fedorainfracloud.org/coprs/build/11408090)
+Native COPR [tools build 11408141](https://copr.fedorainfracloud.org/coprs/build/11408141)
 passed all 13 regressions, Go vet and static AArch64 checks from this repository.
-The source RPM is 43,614 bytes and contains no firmware/BSP source dependencies.
-The independent [firmware build 11408089](https://copr.fedorainfracloud.org/coprs/build/11408089)
+The source RPM is 44,505 bytes and contains no firmware/BSP source dependencies.
+The independent [firmware build 11408134](https://copr.fedorainfracloud.org/coprs/build/11408134)
 passed both variants and all board/vendor-format checks.
 
-The new tools RPM passed board compatibility tests with both predecessor
-firmware variants and existing synthetic stages, including the full Bash
-`prepare-files` workflow. Earlier installed Fedora preparation passed two
+The new tools RPM passed board compatibility tests with both current firmware
+variants and synthetic stages. Earlier tools also passed the full Bash
+`prepare-files` workflow against predecessor firmware. Earlier installed Fedora preparation passed two
 matching complete NOR reads and created a validated private target. Exact
 RPM URLs/hashes and hardware evidence are in [SPI-INSTALL.md](docs/SPI-INSTALL.md).
 Ubuntu/Armbian 5.9 execution, physical erase/program, restoration, cold boots
