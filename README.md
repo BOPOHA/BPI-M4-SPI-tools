@@ -18,6 +18,9 @@ See [installation, original restoration and manual board testing](docs/SPI-INSTA
 
 ## Build and delivery
 
+The following commands are optional local development checks. Use the Git/COPR
+workflow below for board RPM delivery.
+
 ```sh
 make test
 make tools
@@ -34,9 +37,14 @@ make configure
 make build
 ```
 
-These commands register/build this repository's tools RPM in COPR, independently
-of the firmware repository. COPR builds committed Git, so changes must be pushed
-before a build. [The SPEC](packaging/bpi-m4-spi-tools.spec) builds and installs
+These commands register/build this repository's tools RPM independently of the
+firmware repository. The registered source is Git `main`, using `make_srpm`.
+Commit and push first: `make build` only submits a remote COPR job. COPR runs
+[.copr/Makefile](.copr/Makefile) in its source worker to create the SRPM, then
+builds/tests the RPM in native `fedora-45-aarch64`. Do not run that source-worker
+Makefile locally or build/upload a local SRPM for this workflow.
+
+[The SPEC](packaging/bpi-m4-spi-tools.spec) builds and installs
 one executable at `/usr/bin/bpi-m4-spi`, with Go license notices and a checksum
 manifest. The firmware RPM's file contract remains unchanged.
 
