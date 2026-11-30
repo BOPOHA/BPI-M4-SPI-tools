@@ -1,0 +1,85 @@
+# BPI-M4-SPI-tools
+
+Portable Linux tools for the original Banana Pi BPI-M4 (Realtek RTD1395).
+The `bpi-m4-spi-tools` RPM contains a static Go image preparation program and
+one Bash command for complete private NOR captures and explicit user updates.
+Firmware is built separately in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI).
+Installing either package only places files on disk.
+
+[Installation, first install on Ubuntu/Armbian, rollback and qualification](docs/SPI-INSTALL.md)
+uses directly downloaded/unpacked COPR RPMs or Fedora DNF. Preparation performs
+no erase/program or reboot; the user performs privileged operations manually.
+
+## Build
+
+The user needs Git, Make and an already configured `copr-cli`:
+
+```sh
+make configure
+make build
+```
+
+`make configure` registers this repository as the `bpi-m4-spi-tools` SCM package
+in [vorona/bpi-m4](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/).
+`make build` starts a native `fedora-45-aarch64` COPR build from committed Git.
+Push changes before building. The [SPEC](packaging/bpi-m4-spi-tools.spec) owns
+package definitions, build commands, installed files and checks.
+[.copr/Makefile](.copr/Makefile) creates the source RPM from this repository;
+it downloads no U-Boot or BSP archives.
+
+Local userspace development follows [hamsterd](https://github.com/BOPOHA/hamsterd)'s
+Go module, `cmd/` and static build pattern:
+
+```sh
+make tools
+make test
+```
+
+Use Go >= 1.26; Go 1.27.4 is verified. `CGO_ENABLED=0` and `GOTOOLCHAIN=local`
+produce a Linux binary using only the Go standard library, with no downloaded
+modules or OpenSSL/glibc runtime dependency. Go AES, SHA256 and CRC32 handle
+regular image files. The Bash command uses native `mtd_debug`/`flashcp -p` for
+MTD access and standard `rpm -V`/`sha256sum` for verification.
+Test dependencies are Go, Python 3, OpenSSL CLI, coreutils and diffutils;
+Python/OpenSSL are used for test fixtures and are not board runtime dependencies.
+
+## Firmware interface
+
+The tool uses the independently installed or unpacked `bpi-m4-spi` firmware
+files under `/usr/lib/bpi-m4/spi`, documented by
+[the firmware repository](https://github.com/BOPOHA/BPI-M4-SPI#firmware-files).
+Both 1 GiB and 2 GiB variants remain in that firmware RPM. Each RPM's
+`build-info` records its own repository/revision; the guide uses those fields
+for the pinned downloadable Bash command, including older reviewed RPMs.
+
+Package names, command paths and the private stage format remain compatible
+with the previously qualified RPMs. A stage contains complete 16 MiB
+`ORIGINAL.BIN`/`TARGET.BIN`, decimal erase offset/count in `SPAN`, RAM choice
+in `RAM`, and four standard checksums. The tool validates the actual header,
+DDR/FSBL, complete captures, protected ROM/parameters/factory data and measured
+erase geometry before preparing or applying a stage. Keep existing private
+backups and the qualified original UART recovery set.
+
+## Checks and qualification
+
+`make test` runs Go vet and 13 image/update regressions: malformed inputs,
+DDR/FSBL mismatches, bounds/alignment, protected data, private recovery,
+extracted RPM preparation, no-op/stale baselines and simulated programming/
+readback/restoration failures. COPR runs these checks on the packaged static
+AArch64 binary. The firmware repository runs its own four board regressions
+and vendor-format comparisons.
+
+The predecessor RPM passed native COPR and board Go file tests; installed
+Fedora preparation passed two matching complete NOR reads and created a
+validated private target. The repository migration build and artifact results
+are recorded in [SPI-INSTALL.md](docs/SPI-INSTALL.md). Ubuntu/Armbian 5.9
+execution, physical erase/program, restoration, cold boots and failure recovery
+remain pending. Readback or simulated faults do not qualify safe flashing.
+
+## Source and license
+
+The Go program, Bash command and tests were moved from
+[BPI-M4-SPI at 1428c95](https://github.com/BOPOHA/BPI-M4-SPI/tree/1428c95).
+Their GPL-2.0-or-later notices remain. See [LICENSE.md](LICENSE.md).
+The Go standard library's BSD-3-Clause license and PATENTS notice are included
+in the RPM. This repository ships no vendor firmware or custom MTD driver.
