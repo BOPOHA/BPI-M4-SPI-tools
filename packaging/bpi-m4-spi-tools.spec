@@ -7,7 +7,7 @@ Name: bpi-m4-spi-tools
 Version: 2.1
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 3.git%{source_revision}%{?dist}
+Release: 4.git%{source_revision}%{?dist}
 Summary: BPI-M4 SPI updates and original-loader restoration
 License: GPL-2.0-or-later AND BSD-3-Clause
 URL: https://github.com/BOPOHA/BPI-M4-SPI-tools
@@ -66,12 +66,16 @@ printf 'PASS: single static Go binary; vet; image, stage, MTD fault and rollback
 
 %files
 %license licenses/GPL-2.0.txt Go-LICENSE Go-PATENTS
-%doc README.md LICENSE.md docs
+%doc README.md LICENSE.md
 %{_bindir}/bpi-m4-spi
 %{_datadir}/bpi-m4-spi-tools
 %dir %{_localstatedir}/lib/bpi-m4-spi
 
 %changelog
+* Tue Dec 01 2026 user <user@localhost> - 2.1-4
+- Keep download instructions in README.md.
+- Remove the separate download guide from packages and release archives.
+
 * Tue Dec 01 2026 user <user@localhost> - 2.1-3
 - Link the SPI guide for retained board data and NOR update behavior.
 
