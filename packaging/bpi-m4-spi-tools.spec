@@ -4,10 +4,10 @@
 %global _buildshell /bin/bash
 
 Name: bpi-m4-spi-tools
-Version: 2.0
+Version: 2.1
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 2.git%{source_revision}%{?dist}
+Release: 1.git%{source_revision}%{?dist}
 Summary: BPI-M4 SPI updates and original-loader restoration
 License: GPL-2.0-or-later AND BSD-3-Clause
 URL: https://github.com/BOPOHA/BPI-M4-SPI-tools
@@ -21,7 +21,7 @@ BuildRequires: openssl
 BuildRequires: coreutils
 BuildRequires: diffutils
 BuildRequires: bash
-Requires: bpi-m4-spi
+Requires: bpi-m4-spi >= 2027.01~rc3-11
 
 %description
 One static Go command for image preparation, Linux MTD updates,
@@ -72,6 +72,10 @@ printf 'PASS: single static Go binary; vet; image, stage, MTD fault and rollback
 %dir %{_localstatedir}/lib/bpi-m4-spi
 
 %changelog
+* Tue Dec 01 2026 user <user@localhost> - 2.1-1
+- Install our loader with early boot components retained from the board.
+- Check compatibility hashes before preparation or programming.
+
 * Mon Nov 30 2026 user <user@localhost> - 2.0-2
 - Keep command, download, build, and support information in this package.
 - Include current guides and licenses in release archives.

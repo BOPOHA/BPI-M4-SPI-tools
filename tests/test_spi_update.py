@@ -1,5 +1,6 @@
 """Exercise the single Go binary with independent vendor-format fixtures."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import struct
@@ -160,7 +161,17 @@ class SpiUpdateTests(unittest.TestCase):
         fw.mkdir(parents=True)
         (bundle / 'usr/bin').mkdir()
         shutil.copy2(self.tool, bundle / 'usr/bin/bpi-m4-spi')
-        (fw / 'boot.bin').write_bytes(region(3000))
+        loader = bytearray(b'U' * 3000)
+        struct.pack_into('<I', loader, 0, 0x1400000a)
+        marker = b'U-Boot 2027.01-rc3 BOPOHA/BPI-M4-SPI BPI_M4_SPI_BOOT'
+        loader[100:100 + len(marker)] = marker
+        (fw / 'uboot.bin').write_bytes(loader)
+        def record(data):
+            return {'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+        (fw / 'compatibility.json').write_text(json.dumps({
+            'format': 'bpi-m4-spi-loader-v1', 'ram_gib': 2,
+            'ddr': record(b'H' * 600), 'fsbl': record(b'F' * 600),
+            'loader': record(loader)}) + '\n')
         (fw / 'header-key.bin').write_bytes(bytes(16))
         (fw / 'build-info').write_text('repository=BOPOHA/BPI-M4-SPI\nrevision=fixture\nram_gib=2\n')
         (fw.parent / 'SPICRC.BIN').write_bytes(bytes(88))
@@ -207,7 +218,7 @@ class SpiUpdateTests(unittest.TestCase):
         for directory in [work, work / 'stage', work / 'recovery']:
             subprocess.run(['sha256sum', '--check', '--strict', 'SHA256SUMS'], cwd=directory,
                            stdout=subprocess.DEVNULL, check=True)
-        for file in [bundle / 'usr/lib/bpi-m4/spi/2GB/boot.bin', bundle / 'usr/bin/bpi-m4-spi']:
+        for file in [bundle / 'usr/lib/bpi-m4/spi/2GB/uboot.bin', bundle / 'usr/bin/bpi-m4-spi']:
             saved = file.read_bytes()
             file.write_bytes(saved+b'changed')
             bad = self.path / 'rejected'
@@ -218,6 +229,44 @@ class SpiUpdateTests(unittest.TestCase):
             restored.write_bytes(saved)
             restored.chmod(file.stat().st_mode & 0o777)
             restored.replace(file)
+
+    def test_loader_only_package_retains_board_components(self):
+        bundle = self.extracted_bundle()
+        fw = bundle / 'usr/lib/bpi-m4/spi/2GB'
+        self.assertFalse((fw / 'boot.bin').exists())
+        loader = (fw / 'uboot.bin').read_bytes()
+        self.assertNotIn(b'H' * 600, loader)
+        self.assertNotIn(b'F' * 600, loader)
+        work = self.path / 'loader-only'
+        self.prepare_board(bundle, work)
+        target = (work / 'stage/TARGET.BIN').read_bytes()
+        start = HEADER + 96
+        self.assertEqual(target[:HEADER], self.original[:HEADER])
+        self.assertEqual(target[start:start + 600], b'H' * 600)
+        self.assertEqual(target[start + 600:start + 600 + len(loader)], loader)
+        self.assertEqual(target[start + 600 + len(loader):start + 1200 + len(loader)], b'F' * 600)
+        self.assertEqual(target[FACTORY:], self.original[FACTORY:])
+
+    def test_board_metadata_rejects_wrong_ram_ddr_fsbl_and_format(self):
+        bundle = self.extracted_bundle()
+        fw = bundle / 'usr/lib/bpi-m4/spi/2GB'
+        path = fw / 'compatibility.json'
+        original = json.loads(path.read_text())
+        for field in ('ram_gib', 'ddr', 'fsbl', 'loader', 'format', 'unknown'):
+            metadata = dict(original)
+            if field == 'ram_gib': metadata[field] = 1
+            elif field == 'format': metadata[field] = 'unsupported'
+            elif field == 'unknown': metadata[field] = True
+            else: metadata[field] = {'bytes': original[field]['bytes'], 'sha256': '0' * 64}
+            path.write_text(json.dumps(metadata) + '\n')
+            sums = fw.parent / 'SHA256SUMS'
+            names = sorted(str(p.relative_to(bundle)) for p in fw.parent.rglob('*')
+                           if p.is_file() and p.name != 'SHA256SUMS')
+            sums.write_bytes(subprocess.check_output(['sha256sum'] + names, cwd=bundle))
+            work = self.path / ('bad-' + field)
+            self.board_command(bundle, 'prepare-files', '2', self.path / 'a', self.path / 'b',
+                               4096, work, ok=False)
+            self.assertFalse(work.exists())
 
     def test_known_original_skips_backup_and_rollback_uses_reference(self):
         bundle = self.extracted_bundle()

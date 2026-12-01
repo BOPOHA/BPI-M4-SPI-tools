@@ -84,6 +84,12 @@ func ReplaceLoader(before, second, loader, key []byte, erase int) (Plan, error) 
 		!bytes.Contains(loader, []byte("U-Boot 2015.07")) || !bytes.Contains(loader, []byte("rtkspi")) {
 		return plan, errors.New("unsupported original vendor loader")
 	}
+	return packLoader(before, second, loader, key, erase)
+}
+
+// packLoader retains ROM, DDR, FSBL, and factory data from the chip image.
+func packLoader(before, second, loader, key []byte, erase int) (Plan, error) {
+	var plan Plan
 	p, err := decode(before, key)
 	if err != nil {
 		return plan, err

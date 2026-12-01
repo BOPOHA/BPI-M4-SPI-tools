@@ -7,6 +7,11 @@ Use it to inspect, update, or restore the boot NOR on the Banana Pi BPI-M4
 The executable uses the Linux MTD API. It also prepares images from files.
 It does not need Python, OpenSSL, Bash, or `mtd-utils` at runtime.
 Firmware comes from [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI).
+Tools version 2.1 or later uses the loader-only firmware package.
+The package contains our U-Boot loader and compatibility hashes.
+The updater reads and retains the board's ROM, DDR, FSBL, and factory data.
+It rejects DDR or FSBL data that does not match the selected RAM variant.
+`bpi-m4-spi-devel` is a firmware build dependency. Board users do not need it.
 
 ## Download
 

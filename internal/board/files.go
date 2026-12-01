@@ -103,7 +103,7 @@ func verifyFirmware(dir, ram string) error {
 		return fmt.Errorf("firmware manifest: %w", e)
 	}
 	prefix := "usr/lib/bpi-m4/spi/"
-	required := []string{ram + "GB/boot.bin", ram + "GB/header-key.bin", ram + "GB/build-info", "SPICRC.BIN", "handoff-template.bin"}
+	required := []string{ram + "GB/uboot.bin", ram + "GB/compatibility.json", ram + "GB/header-key.bin", ram + "GB/build-info", "SPICRC.BIN", "handoff-template.bin"}
 	verified := map[string]bool{}
 	for name, hash := range sums {
 		if !strings.HasPrefix(name, prefix) {
@@ -126,6 +126,15 @@ func verifyFirmware(dir, ram string) error {
 	}
 	return nil
 }
+
+func loaderMetadata(dir, ram string) (image.LoaderMetadata, error) {
+	data, err := image.Load(filepath.Join(dir, ram+"GB/compatibility.json"), 1024*1024)
+	if err != nil {
+		return image.LoaderMetadata{}, err
+	}
+	return image.ParseLoaderMetadata(data, ram)
+}
+
 func verifyTools(root string) error {
 	manifest := filepath.Join(root, "usr/share/bpi-m4-spi-tools/SHA256SUMS")
 	if _, e := os.Lstat(manifest); os.IsNotExist(e) {

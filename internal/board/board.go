@@ -257,13 +257,18 @@ func command(args []string, opts options, out, errout io.Writer) error {
 		candidate = original
 		overlay = len(original) != image.Capacity
 	}
-	if candidate == nil {
-		candidate, e = image.Load(filepath.Join(opts.firmware, ram+"GB/boot.bin"), 0x200000)
+	installLoader := candidate == nil
+	if installLoader {
+		candidate, e = image.Load(filepath.Join(opts.firmware, ram+"GB/uboot.bin"), 0xc0000)
 		if e != nil {
 			return e
 		}
 	}
 	key, e := image.Load(filepath.Join(opts.firmware, ram+"GB/header-key.bin"), 16)
+	if e != nil {
+		return e
+	}
+	metadata, e := loaderMetadata(opts.firmware, ram)
 	if e != nil {
 		return e
 	}
@@ -297,16 +302,12 @@ func command(args []string, opts options, out, errout io.Writer) error {
 		}
 	}
 	var plan image.Plan
-	if oldPath != "" || strings.HasPrefix(mode, "restore-original") {
-		selected, err := image.Load(filepath.Join(opts.firmware, ram+"GB/boot.bin"), 0x200000)
-		if err != nil {
-			return err
-		}
-		if _, err = image.Build(x, y, selected, key, erase, true); err != nil {
-			return fmt.Errorf("selected RAM firmware: %w", err)
-		}
+	if e = image.CheckCompatibility(x, key, metadata); e != nil {
+		return fmt.Errorf("selected RAM firmware: %w", e)
 	}
-	if strings.HasPrefix(mode, "restore-original") && len(candidate) != image.Capacity && len(candidate) >= 4 && binary.LittleEndian.Uint32(candidate[:4]) == 0x1400000a {
+	if installLoader {
+		plan, e = image.InstallLoader(x, y, candidate, key, metadata, erase)
+	} else if strings.HasPrefix(mode, "restore-original") && len(candidate) != image.Capacity && len(candidate) >= 4 && binary.LittleEndian.Uint32(candidate[:4]) == 0x1400000a {
 		plan, e = image.ReplaceLoader(x, y, candidate, key, erase)
 	} else {
 		plan, e = image.Build(x, y, candidate, key, erase, overlay)
@@ -438,11 +439,11 @@ func apply(d *mtd.Device, s stage, firmware string, out, errout io.Writer) error
 	if e != nil {
 		return e
 	}
-	selected, e := image.Load(filepath.Join(firmware, s.ram+"GB/boot.bin"), 0x200000)
+	metadata, e := loaderMetadata(firmware, s.ram)
 	if e != nil {
 		return e
 	}
-	if _, e = image.Build(s.original, s.original, selected, key, d.Erase, true); e != nil {
+	if e = image.CheckCompatibility(s.original, key, metadata); e != nil {
 		return fmt.Errorf("selected RAM firmware: %w", e)
 	}
 	recorded, e := image.Load(filepath.Join(s.dir, "SPAN"), 1024)
