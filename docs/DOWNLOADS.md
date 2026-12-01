@@ -12,9 +12,19 @@ dnf install bpi-m4-spi bpi-m4-spi-tools
 bpi-m4-spi --version
 ```
 
+To update installed packages, run:
+
+```sh
+dnf upgrade --refresh bpi-m4-spi bpi-m4-spi-tools
+```
+
 The RPM installs `/usr/bin/bpi-m4-spi` with executable mode 0755.
 Firmware is in `/usr/lib/bpi-m4/spi`.
 Installation does not program SPI.
+Use tools 2.1 or later with the loader-only firmware package.
+The firmware contains our U-Boot loader and compatibility hashes.
+The updater retains the board's required early boot components.
+`bpi-m4-spi-devel` is needed only for firmware builds.
 
 ## Extract RPMs on Armbian or Ubuntu
 
@@ -30,28 +40,28 @@ Require `aarch64`. RPM files use gzip payloads.
 Use `bsdtar`; `unzip` does not extract RPM files.
 The extracted static executable does not use Fedora shared libraries.
 
-Download the tools RPM from COPR build 11411851:
+Download the tools RPM from COPR build 11415333:
 
 ```sh
 spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
 copr_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4'
 copr_arch="$copr_url/fedora-45-aarch64"
-curl -fL "$copr_arch/11411851-bpi-m4-spi-tools/"\
-'bpi-m4-spi-tools-2.0-2.gitb53c82f62a42.fc45.aarch64.rpm' \
+curl -fL "$copr_arch/11415333-bpi-m4-spi-tools/"\
+'bpi-m4-spi-tools-2.1-1.git72db275bd1e8.fc45.aarch64.rpm' \
   -o "${spi_work:?}/tools.rpm" &&
 printf '%s  %s\n' \
-  02c661463daebd5b000dd51d5afab5146564699ea99ed9460b5462b9f6182a56 \
+  7c296594ab0629c1afa7d7fb925fdf1669b41a10dfb5720d5528e39616afabad \
   "$spi_work/tools.rpm" | sha256sum --check --strict
 ```
 
-Require `tools.rpm: OK`. Download firmware from COPR build 11411852:
+Require `tools.rpm: OK`. Download firmware from COPR build 11415679:
 
 ```sh
-curl -fL "$copr_arch/11411852-bpi-m4-spi/"\
-'bpi-m4-spi-2027.01~rc3-9.gitb825bc84766d.fc45.aarch64.rpm' \
+curl -fL "$copr_arch/11415679-bpi-m4-spi/"\
+'bpi-m4-spi-2027.01~rc3-11.git834d4a6ccb98.fc45.aarch64.rpm' \
   -o "${spi_work:?}/firmware.rpm" &&
 printf '%s  %s\n' \
-  7f68f2639d3ffb166238bfaabd849dc56b83cfdf6b15006cb56b47b42a68a641 \
+  359cf651add98d66e3051f0bf501d94d6d262bdebcc69e58f28a2f37971cd865 \
   "$spi_work/firmware.rpm" | sha256sum --check --strict
 ```
 
@@ -70,7 +80,7 @@ spi_tool="$spi_root/usr/bin/bpi-m4-spi"
 ```
 
 Require every checksum to report `OK`.
-The pinned tools version is `2.0-2.gitb53c82f62a42.fc45`.
+The pinned tools version is `2.1-1.git72db275bd1e8.fc45`.
 Extraction keeps executable mode and hard links. Do not use `chmod`.
 The executable finds firmware and manifests in the same root.
 
