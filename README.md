@@ -8,10 +8,8 @@ The executable uses the Linux MTD API. It also prepares images from files.
 It does not need Python, OpenSSL, Bash, or `mtd-utils` at runtime.
 Firmware comes from [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI).
 Tools version 2.1 or later uses the loader-only firmware package.
-The package contains our U-Boot loader and compatibility hashes.
-The updater reads and retains the board's ROM, DDR, FSBL, and factory data.
-It rejects DDR or FSBL data that does not match the selected RAM variant.
-`bpi-m4-spi-devel` is a firmware build dependency. Board users do not need it.
+Read [how the SPI update works](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md)
+for build inputs, retained board data, and NOR programming.
 
 ## Download
 
@@ -73,15 +71,11 @@ No command reboots the board.
 The executable finds an extracted root when it is in `ROOT/usr/bin`.
 Keep firmware and tools checksum files in that root.
 
-See the SPI repository for [flashing and vendor restoration](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-INSTALL.md),
+See the SPI repository for [SPI updates and BPI-SINOVOIP restoration](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-INSTALL.md),
 [Armbian installation](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/ARMBIAN.md),
 and [UART recovery](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/RECOVERY.md).
 
 ## Results and recovery
-
-The tool checks RAM settings, FSBL, protected data, and erase geometry.
-It programs only changed blocks and verifies the complete chip.
-An installed target causes no writes. A changed baseline stops the operation.
 
 | Exit status | Result |
 | --- | --- |
@@ -90,10 +84,8 @@ An installed target causes no writes. A changed baseline stops the operation.
 | `2` | Update failed; the original image was restored and verified. |
 | `3` | Restoration failed; recovery is required. |
 
+Follow the [SPI update and recovery instructions](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-INSTALL.md).
 Keep power on during programming and restoration.
-Interrupt and termination signals are deferred during these operations.
-A power failure can interrupt programming.
-Keep the private stage and a verified copy on another device.
 
 ## Build and maintain
 
