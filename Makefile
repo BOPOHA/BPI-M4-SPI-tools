@@ -16,7 +16,7 @@ configure:
 	if printf '%s\n' "$$registered" | grep -Fxq "$(PACKAGE)"; then action=edit-package-scm; fi; \
 	"$(COPR_CLI)" "$$action" --clone-url https://github.com/BOPOHA/BPI-M4-SPI-tools.git \
 	  --commit main --spec packaging/bpi-m4-spi-tools.spec --method make_srpm \
-	  --name "$(PACKAGE)" --webhook-rebuild off "$(PROJECT)"
+	  --name "$(PACKAGE)" --webhook-rebuild off --chroot-denylist "*-x86_64" "$(PROJECT)"
 build:
 	"$(COPR_CLI)" build-package --nowait -r fedora-45-aarch64 --name "$(PACKAGE)" "$(PROJECT)"
 # Build the static Go executable for the development host.
