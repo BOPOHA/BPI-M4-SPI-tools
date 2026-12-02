@@ -12,6 +12,8 @@ record before a write and packs raw BPI-SINOVOIP loader components correctly.
 Versions 2.1 and earlier must not be used for original-loader restoration.
 Read [how the SPI update works](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md)
 for build inputs, retained board data, and NOR programming.
+The complete image layout is specified in
+[SPI image format](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-IMAGE-FORMAT.md).
 
 ## Download
 
@@ -93,6 +95,8 @@ spi_tool="$spi_root/usr/bin/bpi-m4-spi"
 
 Require every checksum to report `OK`.
 The pinned tools version is `2.2-1.gite218f4e1230c.fc45`.
+These URLs and hashes are the tested pins; update them together after a new
+verified build.
 Extraction keeps executable mode and hard links. Do not use `chmod`.
 The executable finds firmware and manifests in the same root.
 
@@ -232,8 +236,19 @@ Run release builds in COPR or GitHub Actions.
 Run checks after changes to image format, programming, or package layout.
 Increment the SPEC `Release` for package changes.
 Keep RPM URLs and hashes together when you change the selected release pair.
-`make clean` removes `bin/`, `cache/`, `work/`, `out/`, and test bytecode.
+`make clean` removes `bin/`, `cache/`, `work/`, `out/`, and `.pytest_cache`.
 Keep private captures outside these directories.
+
+## Repositories
+
+| Repository | Product |
+| --- | --- |
+| [COPR](https://github.com/BOPOHA/BPI-M4-COPR) | Kernel, initramfs, board support, and optional Media packages. |
+| [IMAGE](https://github.com/BOPOHA/BPI-M4-IMAGE) | Fedora SD image from published RPMs. |
+| [SPI](https://github.com/BOPOHA/BPI-M4-SPI) | SPI firmware and programming instructions. |
+| [SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) | Static SPI updater. |
+| [SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery) | USB SPI recovery tool for the host computer. |
+| [binaries](https://github.com/BOPOHA/BPI-M4-binaries) | Vendor recovery inputs and source records. |
 
 ## License
 

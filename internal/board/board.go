@@ -23,7 +23,7 @@ import (
 const usage = `Usage: bpi-m4-spi [OPTIONS] COMMAND
   inspect [MTD]                         read and identify the complete chip
   prepare 1|2 NEW_DIR [MTD]              prepare an update without writing NOR
-  flash 1|2 NEW_DIR [MTD]                prepare and apply an update
+  flash|update 1|2 NEW_DIR [MTD]         prepare and apply an update
   apply STAGE [MTD]                     apply a verified stage
   rollback OLD_STAGE NEW_DIR [MTD]      prepare rollback from fresh reads
   restore-original 1|2 NEW_DIR [MTD]    prepare and apply --original

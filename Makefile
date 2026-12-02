@@ -1,5 +1,4 @@
 .DEFAULT_GOAL := help
-export PYTHONDONTWRITEBYTECODE := 1
 export CGO_ENABLED := 0
 export GOTOOLCHAIN := local
 COPR_CLI ?= copr-cli
@@ -27,8 +26,6 @@ vet:
 	$(GO) vet ./...
 test: vet
 	$(GO) test ./...
-	python3 -m unittest discover -s tests -p 'test_spi_update.py' -v
 
 clean:
-	rm -rf -- bin cache work out
-	find tests -type d -name __pycache__ -prune -exec rm -rf -- {} +
+	rm -rf -- bin cache work out .pytest_cache

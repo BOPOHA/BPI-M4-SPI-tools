@@ -7,7 +7,7 @@ Name: bpi-m4-spi-tools
 Version: 2.2
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 1.git%{source_revision}%{?dist}
+Release: 2.git%{source_revision}%{?dist}
 Summary: BPI-M4 SPI updates and original-loader restoration
 License: GPL-2.0-or-later AND BSD-3-Clause
 URL: https://github.com/BOPOHA/BPI-M4-SPI-tools
@@ -16,10 +16,7 @@ ExclusiveArch: aarch64
 BuildRequires: golang >= 1.26
 BuildRequires: make
 BuildRequires: binutils
-BuildRequires: python3
-BuildRequires: openssl
 BuildRequires: coreutils
-BuildRequires: diffutils
 BuildRequires: bash
 Requires: bpi-m4-spi >= 2027.01~rc3-11
 
@@ -47,12 +44,10 @@ printf 'repository=BOPOHA/BPI-M4-SPI-tools\nrevision=%%s\ncopr=vorona/bpi-m4\nve
 %install
 install -Dpm0755 bpi-m4-spi "%{buildroot}%{_bindir}/bpi-m4-spi"
 install -Dpm0644 tools-build-info "%{buildroot}%{_datadir}/bpi-m4-spi-tools/build-info"
-install -dm0755 "%{buildroot}%{_localstatedir}/lib/bpi-m4-spi"
 
 %check
 set -euo pipefail
 export LC_ALL=C CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off
-export PYTHONDONTWRITEBYTECODE=1
 # Verify the actual packaged binary, including after RPM stripping.
 tool="%{buildroot}%{_bindir}/bpi-m4-spi"
 readelf -h "$tool" | grep -Eq 'Machine:.*AArch64'
@@ -69,27 +64,30 @@ printf 'PASS: single static Go binary; vet; image, stage, MTD fault and rollback
 %doc README.md LICENSE.md
 %{_bindir}/bpi-m4-spi
 %{_datadir}/bpi-m4-spi-tools
-%dir %{_localstatedir}/lib/bpi-m4-spi
 
 %changelog
-* Wed Dec 02 2026 user <user@localhost> - 2.2-1
+* Wed Dec 02 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2.2-2
+- Port the integration suite to Go and remove Python build dependencies.
+- Remove the unused state directory and document the update alias.
+
+* Wed Dec 02 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2.2-1
 - Add SHA256 padding and digest when restoring a raw original loader.
 - Reject invalid U-Boot records before preparation, apply, or rollback.
 
-* Tue Dec 01 2026 user <user@localhost> - 2.1-4
+* Tue Dec 01 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2.1-4
 - Keep download instructions in README.md.
 - Remove the separate download guide from packages and release archives.
 
-* Tue Dec 01 2026 user <user@localhost> - 2.1-3
+* Tue Dec 01 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2.1-3
 - Link the SPI guide for retained board data and NOR update behavior.
 
-* Tue Dec 01 2026 user <user@localhost> - 2.1-2
+* Tue Dec 01 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2.1-2
 - Include verified loader-only firmware and updater download commands.
 
-* Tue Dec 01 2026 user <user@localhost> - 2.1-1
+* Tue Dec 01 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2.1-1
 - Install our loader with early boot components retained from the board.
 - Check compatibility hashes before preparation or programming.
 
-* Mon Nov 30 2026 user <user@localhost> - 2.0-2
+* Mon Nov 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2.0-2
 - Keep command, download, build, and support information in this package.
 - Include current guides and licenses in release archives.
