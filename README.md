@@ -7,7 +7,9 @@ Use it to inspect, update, or restore the boot NOR on the Banana Pi BPI-M4
 The executable uses the Linux MTD API. It also prepares images from files.
 It does not need Python, OpenSSL, Bash, or `mtd-utils` at runtime.
 Firmware comes from [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI).
-Tools version 2.1 or later uses the loader-only firmware package.
+Use tools version 2.2 or later. This version checks the U-Boot SHA256
+record before a write and packs raw BPI-SINOVOIP loader components correctly.
+Versions 2.1 and earlier must not be used for original-loader restoration.
 Read [how the SPI update works](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md)
 for build inputs, retained board data, and NOR programming.
 
@@ -50,18 +52,17 @@ Require `aarch64`. RPM files use gzip payloads.
 Use `bsdtar`; `unzip` does not extract RPM files.
 The extracted static executable does not use Fedora shared libraries.
 
-Download the tools RPM from COPR build 11418696:
+Download the latest successful tools RPM with version 2.2 or later from
+[COPR](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/package/bpi-m4-spi-tools/).
+Use its aarch64 RPM URL and SHA256 in place of `TOOLS_RPM_URL` and
+`TOOLS_RPM_SHA256` below.
 
 ```sh
 spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
 copr_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4'
 copr_arch="$copr_url/fedora-45-aarch64"
-curl -fL "$copr_arch/11418696-bpi-m4-spi-tools/"\
-'bpi-m4-spi-tools-2.1-3.git92678d6982b6.fc45.aarch64.rpm' \
-  -o "${spi_work:?}/tools.rpm" &&
-printf '%s  %s\n' \
-  b321f66803559fa3300d6c759ff87cb11252fcd9a528c76f2218693009fd0b47 \
-  "$spi_work/tools.rpm" | sha256sum --check --strict
+curl -fL 'TOOLS_RPM_URL' -o "${spi_work:?}/tools.rpm"
+printf '%s  %s\n' TOOLS_RPM_SHA256 "$spi_work/tools.rpm" | sha256sum --check --strict
 ```
 
 Require `tools.rpm: OK`. Download firmware from COPR build 11418704:
@@ -90,7 +91,7 @@ spi_tool="$spi_root/usr/bin/bpi-m4-spi"
 ```
 
 Require every checksum to report `OK`.
-The pinned tools version is `2.1-3.git92678d6982b6.fc45`.
+Require tools version 2.2 or later.
 Extraction keeps executable mode and hard links. Do not use `chmod`.
 The executable finds firmware and manifests in the same root.
 
@@ -183,6 +184,12 @@ and [UART recovery](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/RECOVERY
 | `1` | Validation or another command error. |
 | `2` | Update failed; the original image was restored and verified. |
 | `3` | Restoration failed; recovery is required. |
+
+The executable checks the encrypted header and the U-Boot code, padding,
+and digest before preparation, apply, or rollback. A whole-file checksum
+does not replace this boot record check. Raw BPI-SINOVOIP loader components
+receive the required padding and digest. Packaged BOPOHA loaders retain
+their existing valid record. ROM, DDR, FSBL, and factory data remain protected.
 
 Follow the [SPI update and recovery instructions](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-INSTALL.md).
 Keep power on during programming and restoration.

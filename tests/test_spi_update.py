@@ -12,16 +12,23 @@ ROOT = Path(__file__).resolve().parents[1]
 HEADER, FACTORY, CAPACITY = 0x30800, 0x200000, 0x1000000
 
 
+def boot_record(raw):
+    # Independent fixture: standard SHA256 padding, then the raw-code digest.
+    zeros = (55 - len(raw)) % 64
+    return raw + b'\x80' + bytes(zeros) + struct.pack('>Q', len(raw) * 8) + hashlib.sha256(raw).digest()
+
+
 def region(ub_size, vendor=False):
-    sizes = [600, ub_size, 600]
+    raw = b'U' * ub_size
+    if vendor:
+        prefix = b'U-Boot 2015.07 rtkspi'
+        raw = prefix + raw[len(prefix):]
+    ub = boot_record(raw)
+    sizes = [600, len(ub), 600]
     plain = struct.pack('<III', *(n - 520 for n in sizes)) + bytes(52)
     plain += hashlib.sha256(plain).digest()
     header = subprocess.check_output(['openssl', 'enc', '-aes-128-ecb', '-nopad',
                                       '-K', bytes(16).hex()], input=plain)
-    ub = b'U' * ub_size
-    if vendor:
-        prefix = b'U-Boot 2015.07 rtkspi'
-        ub = prefix + ub[len(prefix):]
     return bytes(HEADER) + header + b'H' * 600 + ub + b'F' * 600
 
 
@@ -140,15 +147,17 @@ class SpiUpdateTests(unittest.TestCase):
         (self.path / 'template').write_bytes(template)
         self.run_tool('recovery', self.path / 'vendor', self.path / 'key', self.path / 'template', self.stage)
         writer = (self.stage / 'SPIWR.BIN').read_bytes()
-        self.assertEqual(writer, vendor[HEADER + 96 + 600:HEADER + 96 + 600 + 9000])
+        self.assertEqual(writer, vendor[HEADER + 96 + 600:-600])
         words = struct.unpack_from('<II', (self.stage / 'SPIHAND.BIN').read_bytes(), 12)
-        self.assertEqual(words, (0xd2800002 | (9000 << 5), 0xf2a00002))
+        self.assertEqual(words, (0xd2800002 | (len(writer) << 5), 0xf2a00002))
         other = self.path / 'other'
         other.mkdir()
         result = self.run_tool('recovery', self.path / 'a', self.path / 'key', self.path / 'template', other, ok=False)
         self.assertEqual(result.returncode, 4)
         self.assertEqual(list(other.iterdir()), [])
-        invalid = vendor.replace(b'U-Boot 2015.07', b'U-Boot 2015.0X')
+        invalid = bytearray(vendor.replace(b'U-Boot 2015.07', b'U-Boot 2015.0X'))
+        boot_start = HEADER + 96 + 600
+        invalid[-632:-600] = hashlib.sha256(invalid[boot_start:boot_start + 9000]).digest()
         (self.path / 'vendor').write_bytes(invalid + b'\xa5' * (CAPACITY - len(invalid)))
         result = self.run_tool('recovery', self.path / 'vendor', self.path / 'key', self.path / 'template', other, ok=False)
         self.assertEqual(result.returncode, 4)
@@ -165,6 +174,7 @@ class SpiUpdateTests(unittest.TestCase):
         struct.pack_into('<I', loader, 0, 0x1400000a)
         marker = b'U-Boot 2027.01-rc3 BOPOHA/BPI-M4-SPI BPI_M4_SPI_BOOT'
         loader[100:100 + len(marker)] = marker
+        loader = boot_record(loader)
         (fw / 'uboot.bin').write_bytes(loader)
         def record(data):
             return {'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
@@ -340,6 +350,7 @@ class SpiUpdateTests(unittest.TestCase):
         work = self.path / 'vendor-restore'
         self.board_command(bundle, '--original', ref, '--original-sha256', hashlib.sha256(loader).hexdigest(),
                            'restore-original-files', '2', self.path / 'a', self.path / 'b', '4096', work)
+        loader = boot_record(loader)
         target = (work / 'stage/TARGET.BIN').read_bytes()
         start = HEADER+96+600
         self.assertEqual(target[start:start+len(loader)], loader)
@@ -351,6 +362,81 @@ class SpiUpdateTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<III', header), (80, len(loader)-520, 80))
         self.assertEqual(header[64:], hashlib.sha256(header[:64]).digest())
         self.assertEqual((work / 'recovery/SPIWR.BIN').read_bytes(), loader)
+
+
+    def test_rejects_boot_record_corruption_before_staging(self):
+        valid = (self.path / 'candidate').read_bytes()
+        start = HEADER + 96 + 600
+        for offset in [start + 10, start + 3000, len(valid) - 601, len(valid) - 640]:
+            damaged = bytearray(valid)
+            damaged[offset] ^= 1
+            (self.path / 'candidate').write_bytes(damaged)
+            self.assertIn('U-Boot SHA256', self.prepare(ok=False).stderr)
+            self.assertEqual(list(self.stage.iterdir()), [])
+        # The image command uses the same validation as MTD apply.
+        (self.path / 'candidate').write_bytes(valid)
+        self.prepare()
+        target = bytearray((self.stage / 'TARGET.BIN').read_bytes())
+        target[start + 10] ^= 1
+        (self.path / 'bad').write_bytes(target)
+        self.assertIn('U-Boot SHA256', self.run_tool(
+            'check', self.path / 'a', self.path / 'bad', self.path / 'key', 4096, ok=False).stderr)
+        self.run_tool('check', self.path / 'bad', self.path / 'bad', self.path / 'key', 4096, ok=False)
+
+    def test_package_checksums_cannot_replace_boot_record_validation(self):
+        bundle = self.extracted_bundle()
+        fw = bundle / 'usr/lib/bpi-m4/spi/2GB'
+        valid = (fw / 'uboot.bin').read_bytes()
+        raw = valid[:3000]
+        damaged = bytearray(valid)
+        damaged[200] ^= 1
+        for index, loader in enumerate([raw, damaged]):
+            (fw / 'uboot.bin').write_bytes(loader)
+            metadata = json.loads((fw / 'compatibility.json').read_text())
+            metadata['loader'] = {'bytes': len(loader), 'sha256': hashlib.sha256(loader).hexdigest()}
+            (fw / 'compatibility.json').write_text(json.dumps(metadata) + '\n')
+            names = sorted(str(p.relative_to(bundle)) for p in fw.parent.rglob('*')
+                           if p.is_file() and p.name != 'SHA256SUMS')
+            (fw.parent / 'SHA256SUMS').write_bytes(subprocess.check_output(['sha256sum'] + names, cwd=bundle))
+            work = self.path / f'invalid-record-{index}'
+            result = self.board_command(bundle, 'prepare-files', '2', self.path / 'a', self.path / 'b',
+                                        '4096', work, ok=False)
+            self.assertIn('U-Boot SHA256', result.stderr)
+            self.assertFalse(work.exists())
+
+
+    def test_rollback_rejects_invalid_boot_record_with_matching_manifest(self):
+        bundle = self.extracted_bundle()
+        work = self.path / 'rollback-validation'
+        self.prepare_board(bundle, work)
+        stage = work / 'stage'
+        original = bytearray((stage / 'ORIGINAL.BIN').read_bytes())
+        original[HEADER + 96 + 600 + 100] ^= 1
+        (stage / 'ORIGINAL.BIN').write_bytes(original)
+        names = ['ORIGINAL.BIN', 'TARGET.BIN', 'SPAN', 'RAM']
+        (stage / 'SHA256SUMS').write_bytes(subprocess.check_output(['sha256sum'] + names, cwd=stage))
+        rejected = self.path / 'invalid-rollback'
+        result = self.board_command(bundle, 'rollback-files', stage, stage / 'TARGET.BIN',
+                                    stage / 'TARGET.BIN', '4096', rejected, ok=False)
+        self.assertIn('U-Boot SHA256', result.stderr)
+        self.assertFalse(rejected.exists())
+
+    def test_vendor_packed_record_is_not_packed_twice(self):
+        bundle = self.extracted_bundle()
+        raw = bytearray(b'V' * 551808)
+        struct.pack_into('<I', raw, 0, 0x1400000a)
+        raw[100:119] = b'U-Boot 2015.07 rtkspi'
+        loader = boot_record(raw)
+        self.assertEqual(len(loader), 551904)
+        ref = self.path / 'packed-vendor'
+        ref.write_bytes(loader)
+        work = self.path / 'packed-vendor-restore'
+        self.board_command(bundle, '--original', ref, '--original-sha256', hashlib.sha256(loader).hexdigest(),
+                           'restore-original-files', '2', self.path / 'a', self.path / 'b', '4096', work)
+        target = (work / 'stage/TARGET.BIN').read_bytes()
+        start = HEADER + 96 + 600
+        self.assertEqual(target[start:start + len(loader)], loader)
+        self.assertEqual(target[start + len(loader):start + len(loader) + 600], b'F' * 600)
 
     def test_native_crc_without_new_coreutils_algorithm(self):
         import zlib

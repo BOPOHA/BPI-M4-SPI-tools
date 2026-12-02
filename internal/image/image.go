@@ -84,12 +84,23 @@ func ReplaceLoader(before, second, loader, key []byte, erase int) (Plan, error) 
 		!bytes.Contains(loader, []byte("U-Boot 2015.07")) || !bytes.Contains(loader, []byte("rtkspi")) {
 		return plan, errors.New("unsupported original vendor loader")
 	}
+	// The BSP component is raw code. The SPI record needs SHA256 padding
+	// and the digest of that code. Packaged modern loaders already have both.
+	if checkBootRecord(loader) != nil {
+		loader = bootRecord(loader)
+	}
 	return packLoader(before, second, loader, key, erase)
 }
 
 // packLoader retains ROM, DDR, FSBL, and factory data from the chip image.
 func packLoader(before, second, loader, key []byte, erase int) (Plan, error) {
 	var plan Plan
+	if len(loader) <= trailer || len(loader) > 0xc0000 {
+		return plan, errors.New("unsupported U-Boot record size")
+	}
+	if err := checkBootRecord(loader); err != nil {
+		return plan, err
+	}
 	p, err := decode(before, key)
 	if err != nil {
 		return plan, err
@@ -219,6 +230,9 @@ func decode(image, key []byte) (parts, error) {
 	p.hw = header + 96
 	p.ub = p.hw + p.size[0]
 	p.fsbl = p.ub + p.size[1]
+	if err := checkBootRecord(image[p.ub:p.fsbl]); err != nil {
+		return p, err
+	}
 	return p, nil
 }
 

@@ -4,10 +4,10 @@
 %global _buildshell /bin/bash
 
 Name: bpi-m4-spi-tools
-Version: 2.1
+Version: 2.2
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 4.git%{source_revision}%{?dist}
+Release: 1.git%{source_revision}%{?dist}
 Summary: BPI-M4 SPI updates and original-loader restoration
 License: GPL-2.0-or-later AND BSD-3-Clause
 URL: https://github.com/BOPOHA/BPI-M4-SPI-tools
@@ -72,6 +72,10 @@ printf 'PASS: single static Go binary; vet; image, stage, MTD fault and rollback
 %dir %{_localstatedir}/lib/bpi-m4-spi
 
 %changelog
+* Wed Dec 02 2026 user <user@localhost> - 2.2-1
+- Add SHA256 padding and digest when restoring a raw original loader.
+- Reject invalid U-Boot records before preparation, apply, or rollback.
+
 * Tue Dec 01 2026 user <user@localhost> - 2.1-4
 - Keep download instructions in README.md.
 - Remove the separate download guide from packages and release archives.
