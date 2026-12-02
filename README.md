@@ -52,17 +52,18 @@ Require `aarch64`. RPM files use gzip payloads.
 Use `bsdtar`; `unzip` does not extract RPM files.
 The extracted static executable does not use Fedora shared libraries.
 
-Download the latest successful tools RPM with version 2.2 or later from
-[COPR](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/package/bpi-m4-spi-tools/).
-Use its aarch64 RPM URL and SHA256 in place of `TOOLS_RPM_URL` and
-`TOOLS_RPM_SHA256` below.
+Download the tools RPM from COPR build 11419362:
 
 ```sh
 spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
 copr_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4'
 copr_arch="$copr_url/fedora-45-aarch64"
-curl -fL 'TOOLS_RPM_URL' -o "${spi_work:?}/tools.rpm"
-printf '%s  %s\n' TOOLS_RPM_SHA256 "$spi_work/tools.rpm" | sha256sum --check --strict
+curl -fL "$copr_arch/11419362-bpi-m4-spi-tools/"\
+'bpi-m4-spi-tools-2.2-1.gite218f4e1230c.fc45.aarch64.rpm' \
+  -o "${spi_work:?}/tools.rpm" &&
+printf '%s  %s\n' \
+  a528bef29f46333d45b4fdee40f32756b74ca75dd4eb130ae13c1aa9b38b17a9 \
+  "$spi_work/tools.rpm" | sha256sum --check --strict
 ```
 
 Require `tools.rpm: OK`. Download firmware from COPR build 11418704:
@@ -91,7 +92,7 @@ spi_tool="$spi_root/usr/bin/bpi-m4-spi"
 ```
 
 Require every checksum to report `OK`.
-Require tools version 2.2 or later.
+The pinned tools version is `2.2-1.gite218f4e1230c.fc45`.
 Extraction keeps executable mode and hard links. Do not use `chmod`.
 The executable finds firmware and manifests in the same root.
 
