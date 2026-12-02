@@ -15,6 +15,34 @@ for build inputs, retained board data, and NOR programming.
 The complete image layout is specified in
 [SPI image format](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-IMAGE-FORMAT.md).
 
+## USB installation and updates from a computer
+
+Use [BPI-M4-SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery)
+for the USB transport. Its RPM is `bpi-m4-spi-recovery` and its host command
+is `bpi-m4-usb-recovery`. It can install BOPOHA SPI, update it, or restore
+an image without Linux or an SD card in the board during programming.
+USB writes support only the tested 2 GiB DDR4 board and need SPI rescue mode,
+UART confirmation, and a complete backup from the same board.
+USB SPI readback is not available.
+
+This repository supplies image preparation for that tool.
+`prepare` reads the chip through Linux MTD. `prepare-files` prepares from
+saved full-chip data on a Linux computer. Both produce `TARGET.BIN` and
+save or reference the original image. Pass the target, backup, and trusted
+hashes to the USB tool. Do not pass the firmware component `uboot.bin`.
+
+The tools RPM is for aarch64 boards. For file preparation on an x86_64
+computer, build the command for that host with `make tools` or use a
+published Linux amd64 release archive. A file preparation command does
+not access the board. It still needs the extracted firmware files.
+See [USB SPI installation, updates, and recovery](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/USB-SPI-INSTALL.md)
+for latest firmware downloads and the complete procedure.
+
+SW2 at 1 exposes USB rescue, and a descriptor probe passed in that mode.
+SPI programming at SW2 position 1 has not been confirmed. The tested SPI
+write used rescue after a failed boot, with SW2 at 0.
+Use the Linux MTD procedure below if SPI USB rescue is unavailable.
+
 ## Download
 
 Use aarch64 Linux on the BPI-M4. Select firmware for the physical RAM size.
@@ -179,7 +207,8 @@ Keep firmware and tools checksum files in that root.
 
 See the SPI repository for [SPI updates and BPI-SINOVOIP restoration](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-INSTALL.md),
 [Armbian installation](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/ARMBIAN.md),
-and [UART recovery](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/RECOVERY.md).
+[UART recovery](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/RECOVERY.md),
+and [USB SPI programming](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/USB-SPI-INSTALL.md).
 
 ## Results and recovery
 
@@ -246,8 +275,8 @@ Keep private captures outside these directories.
 | [COPR](https://github.com/BOPOHA/BPI-M4-COPR) | Kernel, initramfs, board support, and optional Media packages. |
 | [IMAGE](https://github.com/BOPOHA/BPI-M4-IMAGE) | Fedora SD image from published RPMs. |
 | [SPI](https://github.com/BOPOHA/BPI-M4-SPI) | SPI firmware and programming instructions. |
-| [SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) | Static SPI updater. |
-| [SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery) | USB SPI recovery tool for the host computer. |
+| [SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) | Linux MTD updates and image preparation from files. |
+| [SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery) | SPI installation, updates, and recovery through USB. |
 | [binaries](https://github.com/BOPOHA/BPI-M4-binaries) | Vendor recovery inputs and source records. |
 
 ## License
