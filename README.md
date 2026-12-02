@@ -22,10 +22,14 @@ for the USB transport. Its RPM is `bpi-m4-spi-recovery` and its host command
 is `bpi-m4-usb-recovery`. It can install BOPOHA SPI, update it, or restore
 an image without Linux or an SD card in the board during programming.
 USB writes support only the tested 2 GiB DDR4 board and need SPI rescue mode,
-UART confirmation, and a complete backup from the same board.
+UART confirmation, and a complete image. The new public-file `install` path
+in the USB repository needs no board backup and erases factory settings.
+Use USB CLI version 1.1.0 or later. Public-file image boot still needs a
+board test. `restore`
+keeps its same-board backup requirement.
 USB SPI readback is not available.
 
-This repository supplies image preparation for that tool.
+This repository supplies backup-based image preparation for that tool.
 `prepare` reads the chip through Linux MTD. `prepare-files` prepares from
 saved full-chip data on a Linux computer. Both produce `TARGET.BIN` and
 save or reference the original image. Pass the target, backup, and trusted
