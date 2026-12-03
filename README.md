@@ -21,11 +21,12 @@ Use [BPI-M4-SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery)
 for the USB transport. Its RPM is `bpi-m4-spi-recovery` and its host command
 is `bpi-m4-usb-recovery`. It can install BOPOHA SPI, update it, or restore
 an image without Linux or an SD card in the board during programming.
-USB writes support only the tested 2 GiB DDR4 board and need SPI rescue mode,
-UART confirmation, and a complete image. The new public-file `install` path
+USB writes support only 2 GiB DDR4 boards and need a complete image.
+Enter forced USB rescue with SW2 at 1 and UBOOT KEY held during power-on.
+UART is optional. The new public-file `install` path
 in the USB repository needs no board backup and erases factory settings.
-Use USB CLI version 1.1.0 or later. Public-file image boot still needs a
-board test. `restore`
+Use USB CLI version 1.1.2 or later. The public-file BOPOHA USB write and SPI loader boot check passed.
+The stock profile board boot is untested. `restore`
 keeps its same-board backup requirement.
 USB SPI readback is not available.
 
